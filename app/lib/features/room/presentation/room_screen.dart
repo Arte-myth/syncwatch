@@ -1,25 +1,32 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/player/pip_service.dart';
+import '../../../core/player/player_controller.dart';
 import '../../../core/player/player_provider.dart';
 import '../../../core/player/player_ui_state.dart';
 import '../../../core/player/window_state_service.dart';
 import '../../../core/protocol/protocol_models.dart';
+import '../../../core/sync/sync_engine.dart';
 import '../../chat/presentation/chat_panel.dart';
 import '../../player/widgets/syncwatch_video_surface.dart';
+import '../../sources/local_file_source.dart';
+import '../../sources/playback_source.dart';
+import '../../sources/url_classifier.dart';
+import '../../sources/url_source.dart';
 import '../data/room_client.dart';
 import '../data/user_identity_store.dart';
 import 'member_list_panel.dart';
 
-/// Room screen integrating the custom player, live member list, reconnect
-/// status, and the three-layout text chat (docked side panel, stacked, and
-/// floating-fade in fullscreen). Sync engine + modes A/B/C plug into here.
+/// Room screen integrating the custom player, sync engine, Mode B/C sources,
+/// live member list, reconnect status, and three-layout text chat.
 class RoomScreen extends ConsumerStatefulWidget {
   const RoomScreen({
     super.key,
@@ -39,6 +46,7 @@ class RoomScreen extends ConsumerStatefulWidget {
 class _RoomScreenState extends ConsumerState<RoomScreen> {
   final FocusNode _focusNode = FocusNode();
   RoomClient? _client;
+  SyncEngine? _syncEngine;
   StreamSubscription<RoomConnectionPhase>? _phaseSub;
   StreamSubscription<Map<String, dynamic>>? _msgSub;
   StreamSubscription<String>? _errSub;
@@ -48,6 +56,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
   String? _memberId;
   ControlMode _controlMode = ControlMode.everyone;
   bool _waitForEveryone = true;
+  PlaybackStateModel _playbackState = const PlaybackStateModel();
   List<MemberInfo> _members = const [];
   final List<ChatMessageModel> _messages = [];
   final Map<String, String> _typingUsers = {};
@@ -57,8 +66,11 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
   bool _showDockedChat = true;
   bool _showFloatingChat = true;
   int _unreadChat = 0;
-  int _sideTab = 0; // 0 = Chat, 1 = Members
+  int _sideTab = 0;
+  int _localDriftMs = 0;
   String? _errorBanner;
+  bool _needsLocalCopySelection = false;
+  FileMatchStatus _localFileStatus = FileMatchStatus.none;
 
   @override
   void initState() {
@@ -71,9 +83,25 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
     if (!mounted) return;
     setState(() => _settings = loaded);
 
+    final playerCtrl = ref.read(playerControllerProvider);
     final baseUrl = widget.serverUrl ?? loaded.serverUrl;
     final client = RoomClient(serverBaseUrl: baseUrl);
     _client = client;
+
+    final sync = SyncEngine(
+      client: client,
+      applyRemoteAction: playerCtrl.applyRemoteState,
+      onStateChanged: (st) {
+        if (mounted) setState(() => _playbackState = st);
+      },
+      onLocalDriftUpdated: (ms) {
+        if (mounted) setState(() => _localDriftMs = ms);
+      },
+      onSourceRequired: _handleRemoteSourceChanged,
+    );
+    sync.manualOffsetMs = loaded.manualOffsetMs;
+    sync.start();
+    _syncEngine = sync;
 
     _phaseSub = client.phaseStream.listen((p) {
       if (mounted) setState(() => _phase = p);
@@ -89,6 +117,222 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
       color: loaded.avatarColor,
       password: widget.initialPassword,
     );
+  }
+
+  Future<void> _handleRemoteSourceChanged(PlaybackStateModel state) async {
+    final sourceId = state.sourceId;
+    final type = state.sourceType;
+    if (sourceId == null || type == null) return;
+
+    final playerCtrl = ref.read(playerControllerProvider);
+
+    if (type == SourceType.url) {
+      final url = state.sourceMeta['url'] as String?;
+      if (url == null || url.isEmpty) return;
+      final src = UrlSource(playerCtrl);
+      try {
+        await src.load(
+          SourceDescriptor(
+            sourceId: sourceId,
+            sourceType: SourceType.url,
+            uriOrPath: url,
+            meta: state.sourceMeta,
+          ),
+        );
+        await _syncEngine?.attachSource(src, sourceId: sourceId);
+        if (mounted) {
+          setState(() {
+            _needsLocalCopySelection = false;
+            _errorBanner = null;
+          });
+        }
+      } on Exception catch (e) {
+        await src.dispose();
+        if (mounted) setState(() => _errorBanner = 'URL load error: $e');
+      }
+      return;
+    }
+
+    if (type == SourceType.localFile) {
+      final expectedFp = state.sourceMeta['fingerprint'] as String?;
+      if (expectedFp != null) {
+        final cached = await FileFingerprintService.lookupCachedPath(expectedFp);
+        if (cached != null) {
+          await _loadLocalFileForRoom(cached, state);
+          return;
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _needsLocalCopySelection = true;
+          _localFileStatus = FileMatchStatus.unselected;
+        });
+        _client?.send({
+          'type': 'fileStatus',
+          'status': FileMatchStatus.unselected.name,
+        });
+      }
+    }
+  }
+
+  Future<void> _loadLocalFileForRoom(
+    String path,
+    PlaybackStateModel state,
+  ) async {
+    final playerCtrl = ref.read(playerControllerProvider);
+    final fp = await FileFingerprintService.compute(path);
+    final src = LocalFileSource(playerCtrl);
+    await src.load(
+      SourceDescriptor(
+        sourceId: state.sourceId ?? const Uuid().v4(),
+        sourceType: SourceType.localFile,
+        uriOrPath: path,
+        meta: state.sourceMeta,
+      ),
+    );
+    await _waitForDuration(playerCtrl);
+    final status = FileFingerprintService.compareWithMeta(
+      fp,
+      state.sourceMeta,
+      localDurationMs: playerCtrl.duration.inMilliseconds,
+    );
+    if (status == FileMatchStatus.matched) {
+      await FileFingerprintService.rememberPath(fp.hash, path);
+    }
+    _client?.send({'type': 'fileStatus', 'status': status.name});
+    await _syncEngine?.attachSource(src, sourceId: state.sourceId ?? '');
+    if (mounted) {
+      setState(() {
+        _needsLocalCopySelection = false;
+        _localFileStatus = status;
+        if (status == FileMatchStatus.mismatch) {
+          _errorBanner =
+              'File version mismatch (different hash or duration). Adjust manual offset if needed.';
+        } else {
+          _errorBanner = null;
+        }
+      });
+    }
+  }
+
+  Future<void> _waitForDuration(PlayerController playerCtrl) async {
+    for (var i = 0; i < 30; i++) {
+      if (playerCtrl.duration > Duration.zero) return;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> _hostPickLocalFile() async {
+    final picked = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['mkv', 'mp4', 'avi', 'mov', 'webm', 'ts', 'm4v'],
+      dialogTitle: 'Select your copy (Mode B)',
+    );
+    final path = picked?.path;
+    if (path == null) return;
+
+    final playerCtrl = ref.read(playerControllerProvider);
+    final fp = await FileFingerprintService.compute(path);
+    await FileFingerprintService.rememberPath(fp.hash, path);
+
+    final sourceId = const Uuid().v4();
+    final src = LocalFileSource(playerCtrl);
+    await src.load(
+      SourceDescriptor(
+        sourceId: sourceId,
+        sourceType: SourceType.localFile,
+        uriOrPath: path,
+      ),
+    );
+    await _waitForDuration(playerCtrl);
+
+    final meta = fp.toMeta(durationMs: playerCtrl.duration.inMilliseconds);
+    _syncEngine?.setSource(
+      sourceId: sourceId,
+      sourceType: SourceType.localFile,
+      meta: meta,
+    );
+    _client?.send({
+      'type': 'fileStatus',
+      'status': FileMatchStatus.matched.name,
+    });
+    await _syncEngine?.attachSource(src, sourceId: sourceId);
+    if (mounted) {
+      setState(() {
+        _needsLocalCopySelection = false;
+        _localFileStatus = FileMatchStatus.matched;
+      });
+    }
+  }
+
+  Future<void> _viewerPickCopy() async {
+    final picked = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['mkv', 'mp4', 'avi', 'mov', 'webm', 'ts', 'm4v'],
+      dialogTitle: 'Select matching local file',
+    );
+    final path = picked?.path;
+    if (path == null) return;
+    await _loadLocalFileForRoom(path, _playbackState);
+  }
+
+  Future<void> _openUrlDialog() async {
+    final ctrl = TextEditingController();
+    final url = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Stream Direct Media URL (Mode C)'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: 'https://example.com/video.mp4 or .m3u8',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
+            child: const Text('Load'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (url == null || url.isEmpty) return;
+
+    final classified = UrlClassifier.classify(url);
+    if (classified.kind == UrlKind.invalid) {
+      setState(() => _errorBanner = 'Enter a valid http:// or https:// URL.');
+      return;
+    }
+
+    final sourceId = const Uuid().v4();
+    final playerCtrl = ref.read(playerControllerProvider);
+    final src = UrlSource(playerCtrl);
+    try {
+      await src.load(
+        SourceDescriptor(
+          sourceId: sourceId,
+          sourceType: SourceType.url,
+          uriOrPath: classified.normalizedUrl,
+        ),
+      );
+      _syncEngine?.setSource(
+        sourceId: sourceId,
+        sourceType: SourceType.url,
+        meta: {'url': classified.normalizedUrl},
+      );
+      await _syncEngine?.attachSource(src, sourceId: sourceId);
+      setState(() => _errorBanner = null);
+    } on Exception catch (e) {
+      await src.dispose();
+      setState(() => _errorBanner = 'Could not load URL: $e');
+    }
   }
 
   void _handleServerMessage(Map<String, dynamic> msg) {
@@ -161,6 +405,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
     _phaseSub?.cancel();
     _msgSub?.cancel();
     _errSub?.cancel();
+    _syncEngine?.dispose();
     _client?.dispose();
     _focusNode.dispose();
     if (_uiState.isFullscreen) {
@@ -216,7 +461,6 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    // Don't hijack typing inside a TextField
     if (FocusManager.instance.primaryFocus?.context?.widget is EditableText) {
       return KeyEventResult.ignored;
     }
@@ -226,6 +470,15 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
         return KeyEventResult.handled;
       case LogicalKeyboardKey.keyF:
         _toggleFullscreen();
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.space:
+        if (_canControl) _syncEngine?.togglePlayPause();
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.arrowLeft:
+        if (_canControl) _syncEngine?.skipSeconds(-10);
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.arrowRight:
+        if (_canControl) _syncEngine?.skipSeconds(10);
         return KeyEventResult.handled;
       case LogicalKeyboardKey.escape:
         if (_uiState.isFullscreen) {
@@ -238,6 +491,31 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
     }
   }
 
+  Widget? _buildBanner() {
+    if (_phase == RoomConnectionPhase.reconnecting) {
+      return _BannerCard(
+        color: Colors.amber.shade900.withAlpha(220),
+        text: 'Connection lost — reconnecting...',
+      );
+    }
+    if (_playbackState.systemPausedByMember != null) {
+      return _BannerCard(
+        color: Colors.indigo.shade900.withAlpha(230),
+        text: 'Waiting for ${_playbackState.systemPausedByMember} to buffer...',
+      );
+    }
+    if (_needsLocalCopySelection) {
+      return _BannerCard(
+        color: const Color(0xE61E1E2E),
+        text:
+            'Mode B: Select your copy of "${_playbackState.sourceMeta['fileName'] ?? 'video'}"',
+        actionLabel: 'Select File',
+        onAction: _viewerPickCopy,
+      );
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = ref.watch(playerControllerProvider);
@@ -246,11 +524,15 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
 
     final videoWidget = SyncWatchVideoSurface(
       controller: controller,
-      title: 'Room ${widget.roomCode}',
+      title: 'Room ${widget.roomCode} (${_localDriftMs >= 0 ? '+' : ''}$_localDriftMs ms)',
       uiState: _uiState,
       onUiStateChanged: (next) => setState(() => _uiState = next),
       onToggleFullscreen: _toggleFullscreen,
       onToggleChat: _toggleChat,
+      onSyncPlayPause: () => _syncEngine?.togglePlayPause(),
+      onSyncSeek: (pos) => _syncEngine?.seekDebounced(pos),
+      onSyncSkipSeconds: (delta) => _syncEngine?.skipSeconds(delta),
+      onSyncRate: (rate) => _syncEngine?.setRate(rate),
       onEnterPip: Platform.isAndroid
           ? () => PipService.enterPip(
                 width: controller.width ?? 16,
@@ -261,20 +543,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
       isRoomMode: true,
       unreadChatCount: _unreadChat,
       errorMessage: _errorBanner,
-      bannerWidget: _phase == RoomConnectionPhase.reconnecting
-          ? Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: Colors.amber.shade900.withAlpha(220),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Text(
-                'Connection lost — reconnecting...',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white),
-              ),
-            )
-          : null,
+      bannerWidget: _buildBanner(),
       floatingOverlayWidget: Stack(
         children: [
           if (_floatingReactions.isNotEmpty)
@@ -337,6 +606,36 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
                     '${_waitForEveryone ? '' : ' (No Wait)'}',
                   ),
                   actions: [
+                    if (_canControl)
+                      PopupMenuButton<String>(
+                        icon: const Icon(Icons.video_library_outlined),
+                        tooltip: 'Choose video source',
+                        onSelected: (choice) {
+                          if (choice == 'modeB') {
+                            _hostPickLocalFile();
+                          } else if (choice == 'modeC') {
+                            _openUrlDialog();
+                          }
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: 'modeB',
+                            child: Text('Mode B: Everyone has the file'),
+                          ),
+                          PopupMenuItem(
+                            value: 'modeC',
+                            child: Text('Mode C: Direct media URL'),
+                          ),
+                        ],
+                      ),
+                    if (_localFileStatus == FileMatchStatus.mismatch)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 4),
+                        child: Icon(
+                          Icons.warning_amber,
+                          color: Colors.orangeAccent,
+                        ),
+                      ),
                     IconButton(
                       icon: const Icon(Icons.link),
                       tooltip: 'Copy invite link',
@@ -448,6 +747,50 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
           tabBar,
           Expanded(child: body),
         ],
+      ),
+    );
+  }
+}
+
+class _BannerCard extends StatelessWidget {
+  const _BannerCard({
+    required this.color,
+    required this.text,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final Color color;
+  final String text;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: color,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: Text(
+                text,
+                style: const TextStyle(color: Colors.white),
+                textAlign: TextAlign.center,
+              ),
+            ),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(width: 12),
+              FilledButton(
+                onPressed: onAction,
+                child: Text(actionLabel!),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

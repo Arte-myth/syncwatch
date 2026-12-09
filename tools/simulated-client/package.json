@@ -1,0 +1,17 @@
+{
+  "name": "syncwatch-sim-client",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "tsx src/sim_test.ts"
+  },
+  "dependencies": {
+    "ws": "8.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/ws": "8.18.2",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  }
+}
