@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'player_config.dart';
+import 'player_ui_state.dart';
 
 /// Wraps [media_kit]'s [Player] with SyncWatch-specific defaults and
 /// a [programmaticChange] guard used by the sync engine to prevent
@@ -67,32 +69,51 @@ class PlayerController {
   Player get player => _player;
   VideoController get videoController => _videoController;
 
-  // ── Convenience delegates ─────────────────────────────────────────────
+  // ── Convenience streams ───────────────────────────────────────────────
 
   Stream<Duration> get positionStream => _player.stream.position;
   Stream<Duration> get durationStream => _player.stream.duration;
+  Stream<Duration> get bufferStream => _player.stream.buffer;
   Stream<bool> get playingStream => _player.stream.playing;
   Stream<bool> get bufferingStream => _player.stream.buffering;
+  Stream<bool> get completedStream => _player.stream.completed;
   Stream<double> get rateStream => _player.stream.rate;
+  Stream<double> get volumeStream => _player.stream.volume;
+  Stream<PlaylistMode> get playlistModeStream => _player.stream.playlistMode;
   Stream<Tracks> get tracksStream => _player.stream.tracks;
   Stream<Track> get trackStream => _player.stream.track;
+  Stream<String> get errorStream => _player.stream.error;
+
+  // ── Convenience state getters ─────────────────────────────────────────
 
   Duration get position => _player.state.position;
   Duration get duration => _player.state.duration;
+  Duration get buffer => _player.state.buffer;
   bool get playing => _player.state.playing;
   bool get buffering => _player.state.buffering;
+  bool get completed => _player.state.completed;
   double get rate => _player.state.rate;
+  double get volume => _player.state.volume;
+  PlaylistMode get playlistMode => _player.state.playlistMode;
   Tracks get tracks => _player.state.tracks;
   Track get track => _player.state.track;
+  int? get width => _player.state.width;
+  int? get height => _player.state.height;
 
   // ── Playback controls ─────────────────────────────────────────────────
 
-  Future<void> open(Media media) => _player.open(media);
+  Future<void> open(Media media, {bool play = true}) =>
+      _player.open(media, play: play);
+
   Future<void> play() => _player.play();
   Future<void> pause() => _player.pause();
+  Future<void> playOrPause() => _player.playOrPause();
   Future<void> seek(Duration position) => _player.seek(position);
   Future<void> setRate(double rate) => _player.setRate(rate);
-  Future<void> setVolume(double volume) => _player.setVolume(volume);
+  Future<void> setVolume(double volume) =>
+      _player.setVolume(volume.clamp(0.0, 200.0));
+  Future<void> setPlaylistMode(PlaylistMode mode) =>
+      _player.setPlaylistMode(mode);
 
   Future<void> setAudioTrack(AudioTrack track) =>
       _player.setAudioTrack(track);
@@ -102,6 +123,103 @@ class PlayerController {
 
   Future<void> setVideoTrack(VideoTrack track) =>
       _player.setVideoTrack(track);
+
+  /// Loads an external subtitle file (`.srt`, `.ass`, `.ssa`, `.vtt`, `.sub`).
+  Future<void> loadExternalSubtitle(
+    String path, {
+    String? title,
+  }) {
+    final track = SubtitleTrack.uri(
+      path,
+      title: title ?? path.split(RegExp(r'[/\\]')).last,
+    );
+    return _player.setSubtitleTrack(track);
+  }
+
+  /// Takes a PNG screenshot of the current video frame.
+  Future<Uint8List?> screenshot({bool includeSubtitles = true}) =>
+      _player.screenshot(
+        format: 'image/png',
+        includeLibassSubtitles: includeSubtitles,
+      );
+
+  // ── Subtitle styling & A/V delay (local only) ─────────────────────────
+
+  Future<void> applySubtitleStyle(SubtitleStyleConfig style) async {
+    await setProperty('sub-font-size', style.fontSize.round().toString());
+    await setProperty('sub-color', style.textColorHex);
+    await setProperty('sub-back-color', style.bgColorHex);
+    await setProperty('sub-pos', style.verticalPos.clamp(0, 100).toString());
+  }
+
+  Future<void> setSubtitleDelay(double seconds) =>
+      setProperty('sub-delay', seconds.toStringAsFixed(2));
+
+  Future<void> setAudioDelay(double seconds) =>
+      setProperty('audio-delay', seconds.toStringAsFixed(2));
+
+  /// Reads current media telemetry (codecs, resolution, fps, bitrate, chapters).
+  Future<MediaInfoSnapshot> getMediaInfo() async {
+    final vcodec = await getProperty('video-codec') ?? '—';
+    final acodec = await getProperty('audio-codec-name') ?? '—';
+    final hwdec = await getProperty('hwdec-current') ?? 'no';
+    final fpsRaw = await getProperty('estimated-vf-fps');
+    final vBitrateRaw = await getProperty('video-bitrate');
+    final chapterJson = await getProperty('chapter-list');
+
+    final w = _player.state.width;
+    final h = _player.state.height;
+    final resolution = (w != null && h != null && w > 0 && h > 0)
+        ? '$w×$h'
+        : '—';
+
+    final fpsParsed = double.tryParse(fpsRaw ?? '');
+    final fps = fpsParsed != null && fpsParsed > 0
+        ? '${fpsParsed.toStringAsFixed(2)} fps'
+        : '—';
+
+    final bitrateParsed = double.tryParse(vBitrateRaw ?? '');
+    final bitrate = bitrateParsed != null && bitrateParsed > 0
+        ? '${(bitrateParsed / 1000000).toStringAsFixed(2)} Mbps'
+        : '—';
+
+    final chapters = <ChapterEntry>[];
+    if (chapterJson != null && chapterJson.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(chapterJson);
+        if (decoded is List) {
+          for (var i = 0; i < decoded.length; i++) {
+            final item = decoded[i];
+            if (item is Map<String, dynamic>) {
+              final secs = (item['time'] as num?)?.toDouble() ?? 0.0;
+              final title = (item['title'] as String?)?.trim();
+              chapters.add(
+                ChapterEntry(
+                  index: i,
+                  title: (title != null && title.isNotEmpty)
+                      ? title
+                      : 'Chapter ${i + 1}',
+                  time: Duration(milliseconds: (secs * 1000).round()),
+                ),
+              );
+            }
+          }
+        }
+      } on FormatException {
+        // Ignore malformed chapter JSON from exotic containers.
+      }
+    }
+
+    return MediaInfoSnapshot(
+      videoCodec: vcodec,
+      audioCodec: acodec,
+      resolution: resolution,
+      fps: fps,
+      bitrate: bitrate,
+      hwdec: hwdec,
+      chapters: chapters,
+    );
+  }
 
   // ── mpv property access (for HDR, hwdec overrides etc.) ───────────────
 
@@ -127,6 +245,10 @@ class PlayerController {
     await setProperty('hwdec', PlayerConfig.hwdecForPlatform());
     // Tone-mapping for HDR→SDR displays.
     await setProperty('tone-mapping', PlayerConfig.toneMapping);
+    // Allow volume boost up to 200 % locally (Section 9).
+    await setProperty('volume-max', '200');
+    // Automatic external subtitle encoding detection via uchardet (Section 9).
+    await setProperty('sub-codepage', 'auto');
     // Demuxer cache for smooth local playback.
     await setProperty(
       'demuxer-readahead-secs',
@@ -139,8 +261,6 @@ class PlayerController {
   StreamSubscription<bool>? _bufferingSub;
 
   void _subscribeToEvents() {
-    // Additional event subscriptions will be wired by the sync engine in M3.
-    // M0: just log buffering state changes in debug mode.
     _bufferingSub = _player.stream.buffering.listen((buffering) {
       if (kDebugMode) {
         // ignore: avoid_print

@@ -3,18 +3,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'core/player/player_config.dart';
+import 'core/player/window_state_service.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // ── media_kit MUST be initialised before any Player is created ──────────
   // Uses the LGPL libmpv/FFmpeg build from media_kit_libs_video.
   MediaKit.ensureInitialized();
 
-  // Apply global mpv defaults from centralised config.
+  // Apply global mpv defaults and restore Windows bounds/min-size.
   PlayerConfig.applyGlobalDefaults();
+  await WindowStateService.initialize();
 
   runApp(
     // Wrap the entire app in ProviderScope so all Riverpod providers are
