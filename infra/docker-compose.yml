@@ -1,0 +1,65 @@
+# ── SyncWatch – Docker Compose (production) ──────────────────────────────────
+# Usage: docker compose up -d
+#
+# Prerequisites:
+#   • A Linux VM (Oracle Cloud Always Free recommended – see docs/DEPLOY.md)
+#   • DNS A record pointing to the VM's public IP
+#   • Ports open: 80, 443, 3478/udp (TURN), 5349/tcp (TURN-TLS), 7880 (LiveKit)
+#   • Copy .env.example to .env and fill in secrets
+#
+# DO NOT commit .env to version control.
+
+services:
+  server:
+    build:
+      context: ../server
+      dockerfile: Dockerfile
+    expose:
+      - "3000"
+    environment:
+      NODE_ENV: production
+    env_file: ../server/.env
+    restart: unless-stopped
+    depends_on:
+      - livekit
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  livekit:
+    image: livekit/livekit-server:latest
+    command: --config /etc/livekit/livekit.yaml
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "50000-50500:50000-50500/udp"  # ICE relay range (narrow – see DEPLOY.md)
+    volumes:
+      - ./livekit.yaml:/etc/livekit/livekit.yaml:ro
+    restart: unless-stopped
+
+  coturn:
+    image: coturn/coturn:latest
+    network_mode: host              # coturn needs host networking for TURN relay
+    volumes:
+      - ./coturn.conf:/etc/coturn/turnserver.conf:ro
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:latest
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"              # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+    depends_on:
+      - server
+
+volumes:
+  caddy_data:
+  caddy_config:

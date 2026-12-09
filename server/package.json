@@ -1,0 +1,29 @@
+{
+  "name": "syncwatch-server",
+  "version": "0.1.0",
+  "description": "SyncWatch room signaling and sync server",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "ws": "8.23.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/ws": "8.18.2",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vitest": "5.1.2"
+  }
+}

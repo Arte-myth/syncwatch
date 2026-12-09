@@ -1,0 +1,33 @@
+# ── SyncWatch LiveKit configuration ──────────────────────────────────────────
+# Fill in keys before deploying.  See docs/DEPLOY.md.
+# Reference: https://docs.livekit.io/home/self-hosting/deployment/
+
+port: 7880
+rtc:
+  port_range_start: 50000
+  port_range_end: 50500
+  use_ice_lite: false
+  stun_servers:
+    - stun:stun.l.google.com:19302
+    - stun:stun1.l.google.com:19302
+
+keys:
+  # Replace with actual API keys.
+  # Generate with: livekit-server generate-keys
+  devkey: devsecret
+
+room:
+  auto_create_enabled: true
+  max_participants: 8
+  empty_timeout: 600   # 10 minutes
+
+turn:
+  enabled: true        # LiveKit can use our coturn instance
+  domain: ""           # Set to your TURN host
+  tls_port: 5349
+  udp_port: 3478
+  external_tls: true
+
+logging:
+  level: info
+  sample: false

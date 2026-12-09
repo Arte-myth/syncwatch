@@ -1,0 +1,24 @@
+# ── Caddy reverse proxy ───────────────────────────────────────────────────────
+# Replace syncwatch.example.com with your domain.
+# Caddy auto-provisions and renews TLS via Let's Encrypt.
+
+syncwatch.example.com {
+  # SyncWatch server (REST + WebSocket upgrade)
+  reverse_proxy /ws     server:3000
+  reverse_proxy /rooms* server:3000
+  reverse_proxy /health server:3000
+
+  # LiveKit SFU (voice)
+  reverse_proxy /livekit* livekit:7880
+
+  encode gzip
+
+  header {
+    # Security headers
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options nosniff
+    X-Frame-Options DENY
+    Referrer-Policy strict-origin-when-cross-origin
+    -Server
+  }
+}

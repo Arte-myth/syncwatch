@@ -1,0 +1,29 @@
+# ── SyncWatch – Docker Compose (development, no TLS) ─────────────────────────
+# Usage: docker compose -f infra/docker-compose.dev.yml up
+#
+# This file runs the room server only.  LiveKit and coturn are added in later
+# milestones.  TLS is handled by Caddy in production (docker-compose.yml).
+
+services:
+  server:
+    build:
+      context: ../server
+      dockerfile: Dockerfile.dev
+    ports:
+      - "3000:3000"
+    volumes:
+      - ../server:/app
+      - /app/node_modules        # Anonymous volume prevents host node_modules
+                                 # from overwriting the container's.
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      LOG_LEVEL: debug
+    env_file:
+      - ../server/.env.example   # Override with a real .env locally
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
