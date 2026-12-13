@@ -3,8 +3,13 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  connectivity_plus
   desktop_drop
+  flutter_inappwebview_windows
+  flutter_webrtc
+  livekit_client
   media_kit_libs_windows_video
+  permission_handler_windows
   screen_brightness_windows
   volume_controller
   media_kit_video

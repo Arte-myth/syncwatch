@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { CreateRoomBodySchema } from '../protocol/schemas.js';
 import type { RoomStore } from '../store/room_store.js';
 import { env } from '../config/env.js';
+import { getClientIp } from '../utils/client_ip.js';
 
 function sendJson(
   res: ServerResponse,
@@ -64,7 +65,7 @@ export async function handleCreateRoom(
   store: RoomStore,
   limiter: IpRateLimiter,
 ): Promise<void> {
-  const ip = req.socket.remoteAddress ?? 'unknown';
+  const ip = getClientIp(req);
   if (!limiter.allow(ip)) {
     return sendJson(res, 429, { error: 'RATE_LIMITED' });
   }
@@ -115,7 +116,7 @@ export function handleGetRoom(
   store: RoomStore,
   limiter: IpRateLimiter,
 ): void {
-  const ip = req.socket.remoteAddress ?? 'unknown';
+  const ip = getClientIp(req);
   if (!limiter.allow(ip)) {
     return sendJson(res, 429, { error: 'RATE_LIMITED' });
   }

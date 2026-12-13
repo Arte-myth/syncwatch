@@ -205,4 +205,13 @@ describe('Rooms, Auth, Reconnect, Host Transfer & Chat', () => {
     hostWs.close();
     guestWs.close();
   });
+
+  it('extracts X-Forwarded-For first IP for rate limiting behind reverse proxies', async () => {
+    const { getClientIp } = await import('../src/utils/client_ip.js');
+    const fakeReq = {
+      headers: { 'x-forwarded-for': '203.0.113.9, 172.18.0.2' },
+      socket: { remoteAddress: '172.18.0.2' },
+    } as unknown as import('node:http').IncomingMessage;
+    expect(getClientIp(fakeReq)).toBe('203.0.113.9');
+  });
 });

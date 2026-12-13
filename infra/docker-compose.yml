@@ -1,13 +1,12 @@
-# ── SyncWatch – Docker Compose (production) ──────────────────────────────────
-# Usage: docker compose up -d
+# ── SyncWatch – Docker Compose (production, Linux VM) ───────────────────────
+# Quick start on Ubuntu / Oracle Cloud Always Free:
+#   chmod +x infra/setup.sh && sudo ./infra/setup.sh
 #
 # Prerequisites:
-#   • A Linux VM (Oracle Cloud Always Free recommended – see docs/DEPLOY.md)
-#   • DNS A record pointing to the VM's public IP
-#   • Ports open: 80, 443, 3478/udp (TURN), 5349/tcp (TURN-TLS), 7880 (LiveKit)
-#   • Copy .env.example to .env and fill in secrets
-#
-# DO NOT commit .env to version control.
+#   • A Linux VM (Oracle Cloud Always Free A1.Flex recommended – see docs/DEPLOY.md)
+#   • Domain (e.g. DuckDNS or <PUBLIC_IP>.sslip.io – no domain purchase needed)
+#   • Ports open in Cloud Security List AND OS iptables:
+#     80/tcp, 443/tcp+udp, 3478/udp+tcp, 5349/tcp+udp, 7881/tcp, 49152-49400/udp, 50000-50500/udp
 
 services:
   server:
@@ -23,7 +22,7 @@ services:
     depends_on:
       - livekit
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -31,10 +30,7 @@ services:
   livekit:
     image: livekit/livekit-server:latest
     command: --config /etc/livekit/livekit.yaml
-    ports:
-      - "7880:7880"
-      - "7881:7881"
-      - "50000-50500:50000-50500/udp"  # ICE relay range (narrow – see DEPLOY.md)
+    network_mode: host              # Recommended by LiveKit for WebRTC UDP ICE discovery (50000-50500)
     volumes:
       - ./livekit.yaml:/etc/livekit/livekit.yaml:ro
     restart: unless-stopped
@@ -44,6 +40,7 @@ services:
     network_mode: host              # coturn needs host networking for TURN relay
     volumes:
       - ./coturn.conf:/etc/coturn/turnserver.conf:ro
+      - caddy_data:/caddy_data:ro   # Shared read-only Let's Encrypt certs for TURN over TLS (5349)
     restart: unless-stopped
 
   caddy:
@@ -51,7 +48,9 @@ services:
     ports:
       - "80:80"
       - "443:443"
-      - "443:443/udp"              # HTTP/3
+      - "443:443/udp"               # HTTP/3
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

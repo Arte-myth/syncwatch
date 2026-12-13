@@ -52,6 +52,7 @@ class SyncEngine {
   PlaybackStateModel _serverState = const PlaybackStateModel();
   String? _loadedSourceId;
   int manualOffsetMs = 0;
+  bool Function()? isSourceInAdBreak;
   double _currentAppliedRate = 1.0;
   int _lastDriftMs = 0;
   bool _lastBuffering = false;
@@ -185,10 +186,13 @@ class SyncEngine {
     });
   }
 
+  Future<void> forceResync() => _syncToServerState(forceSeek: true);
+
   Future<void> _pollDrift() async {
     final source = _source;
     if (source == null || _serverState.sourceId == null) return;
     if (!_serverState.playing) return;
+    if (isSourceInAdBreak?.call() ?? false) return;
 
     final expected = _serverState.expectedPositionMs(clockSync.serverNowMs);
     final decision = driftController.evaluate(

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/protocol/protocol_models.dart';
 import '../data/room_client.dart';
 import '../data/user_identity_store.dart';
+import 'settings_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -167,6 +168,21 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _openSettings() async {
+    final cur = _settings ?? await UserIdentityStore.load();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SettingsSheet(
+        initialSettings: cur,
+        onSettingsChanged: (next) {
+          if (mounted) setState(() => _settings = next);
+        },
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _nameCtrl.dispose();
@@ -187,6 +203,15 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () => context.push('/player-spike'),
             icon: const Icon(Icons.play_circle_outline),
             label: const Text('Solo Player'),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: IconButton(
+              key: const Key('home_settings_button'),
+              tooltip: 'Settings',
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: _openSettings,
+            ),
           ),
         ],
       ),

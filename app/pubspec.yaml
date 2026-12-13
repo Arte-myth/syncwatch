@@ -58,17 +58,16 @@ dependencies:
   wakelock_plus: ^1.8.2
   audio_session: ^0.2.4
 
-  # ── Voice (LiveKit) ───────────────────────────────────────────────────────
-  # Added at M4 – left here as placeholder (commented out until M4)
-  # livekit_client: ^2.4.0
+  # ── Voice (LiveKit, M4) ──────────────────────────────────────────────────
+  livekit_client: ^2.15.0
+  flutter_foreground_task: ^11.0.3
+  permission_handler: ^13.1.1
 
-  # ── P2P (WebRTC data channels, Mode A) ────────────────────────────────────
-  # Added at M6 – left here as placeholder (commented out until M6)
-  # flutter_webrtc: ^0.11.4
+  # ── P2P (WebRTC data channels, Mode A, M6) ────────────────────────────────
+  flutter_webrtc: ^1.7.0
 
-  # ── WebView (YouTube, Mode C) ─────────────────────────────────────────────
-  # Added at M7 – flutter_inappwebview supports Windows via endorsed federation
-  # flutter_inappwebview: ^6.1.5
+  # ── WebView (YouTube, Mode C, M7; 6.2.0-beta.3 required for AGP 9.3.1 proguard fix)
+  flutter_inappwebview: ^6.2.0-beta.3
 
 dev_dependencies:
   flutter_test:

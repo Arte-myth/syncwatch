@@ -46,6 +46,10 @@ jobs:
       - name: Run tests
         run: npm test
 
+      - name: Run simulated-client sync harness
+        working-directory: tools/simulated-client
+        run: npm ci && npm test
+
   # ── Flutter: analyze and unit test ──────────────────────────────────────
   flutter-analyze:
     name: Flutter – analyze & unit test
@@ -83,6 +87,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Setup NuGet (required by flutter_inappwebview_windows & permission_handler_windows)
+        uses: nuget/setup-nuget@v2
 
       - uses: subosito/flutter-action@v2
         with:
@@ -132,12 +139,16 @@ jobs:
       - name: Flutter pub get
         run: flutter pub get
 
-      - name: Build Android APK (release, unsigned)
-        run: flutter build apk --release
+      - name: Build Android APK & AAB (release)
+        run: |
+          flutter build apk --release
+          flutter build appbundle --release
 
-      - name: Upload Android artifact
+      - name: Upload Android artifacts
         uses: actions/upload-artifact@v4
         with:
           name: syncwatch-android-${{ github.sha }}
-          path: app/build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            app/build/app/outputs/flutter-apk/app-release.apk
+            app/build/app/outputs/bundle/release/app-release.aab
           retention-days: 14

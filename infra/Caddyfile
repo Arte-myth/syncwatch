@@ -1,5 +1,6 @@
 # ── Caddy reverse proxy ───────────────────────────────────────────────────────
-# Replace syncwatch.example.com with your domain.
+# Replace syncwatch.example.com with your domain (or <PUBLIC_IP>.sslip.io).
+# Run `sudo ./infra/setup.sh` to populate this file automatically.
 # Caddy auto-provisions and renews TLS via Let's Encrypt.
 
 syncwatch.example.com {
@@ -8,13 +9,15 @@ syncwatch.example.com {
   reverse_proxy /rooms* server:3000
   reverse_proxy /health server:3000
 
-  # LiveKit SFU (voice)
-  reverse_proxy /livekit* livekit:7880
+  # LiveKit SFU (voice): strip /livekit prefix so LiveKit receives /rtc directly.
+  # LiveKit runs in host network mode; extra_hosts resolves host.docker.internal.
+  handle_path /livekit* {
+    reverse_proxy host.docker.internal:7880
+  }
 
   encode gzip
 
   header {
-    # Security headers
     Strict-Transport-Security "max-age=31536000; includeSubDomains"
     X-Content-Type-Options nosniff
     X-Frame-Options DENY

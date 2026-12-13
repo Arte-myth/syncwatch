@@ -3,6 +3,9 @@
 # ── Secrets ───────────────────────────────────────────────────────────────
 server/.env
 infra/.env
+app/android/key.properties
+*.jks
+*.keystore
 *.pem
 *.key
 *.crt
@@ -13,6 +16,7 @@ app/.flutter-plugins
 app/.flutter-plugins-dependencies
 app/.packages
 app/build/
+app/android/build/
 app/*.iml
 
 # Keep pubspec.lock and generated *.g.dart / *.freezed.dart tracked in git
@@ -20,7 +24,7 @@ app/*.iml
 app/**/*.mocks.dart
 
 # ── Node / npm ────────────────────────────────────────────────────────────
-server/node_modules/
+**/node_modules/
 server/dist/
 server/.env
 
@@ -37,7 +41,9 @@ Thumbs.db
 # ── Docker ────────────────────────────────────────────────────────────────
 infra/.env
 
-# ── CI artifacts ──────────────────────────────────────────────────────────
+# ── CI / release installer artifacts ──────────────────────────────────────
 *.apk
 *.aab
 *.msix
+infra/windows/Output/
+infra/windows/MicrosoftEdgeWebview2Setup.exe

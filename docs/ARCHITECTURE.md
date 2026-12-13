@@ -1,7 +1,7 @@
 # SyncWatch Architecture
 
-> Living document – updated each milestone.  
-> Current milestone: **M0 – Scaffolding & Spike**
+> Living document – updated through M8.  
+> Current milestone: **M0–M8 Complete (Implementation & Local Verification)**
 
 ---
 

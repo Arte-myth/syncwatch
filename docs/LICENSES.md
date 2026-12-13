@@ -95,7 +95,11 @@ Because SyncWatch bundles **dynamically linked** LGPL libraries on Windows (libm
 | livekit_client (Flutter) | Apache-2.0 | https://github.com/livekit/client-sdk-flutter |
 | coturn | BSD-3-Clause | https://github.com/coturn/coturn |
 | Caddy | Apache-2.0 | https://github.com/caddyserver/caddy |
-| flutter_webrtc | BSD-3-Clause | https://github.com/flutter-webrtc/flutter-webrtc |
+| flutter_webrtc | MIT | https://github.com/flutter-webrtc/flutter-webrtc |
+| flutter_inappwebview | Apache-2.0 | https://github.com/pichillilorenzo/flutter_inappwebview |
+| flutter_foreground_task | MIT | https://github.com/Dev-hwang/flutter_foreground_task |
+| permission_handler | MIT | https://github.com/Baseflow/flutter-permission-handler |
+| Microsoft Edge WebView2 Bootstrapper | Microsoft Redistributable | https://developer.microsoft.com/en-us/microsoft-edge/webview2/ |
 | yt-dlp | Unlicense | https://github.com/yt-dlp/yt-dlp |
 | All Flutter/Dart packages | MIT or BSD | See DEPENDENCIES.md |
 | Node.js runtime | MIT | https://nodejs.org |

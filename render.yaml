@@ -1,0 +1,30 @@
+# Render Blueprint (Free Tier fallback for Sync + Chat + Mode A/B/C signaling)
+# Pair with LiveKit Cloud Free Tier (5,000 mins/mo) for Voice by setting
+# LIVEKIT_URL, LIVEKIT_API_KEY, and LIVEKIT_API_SECRET in Render's Environment tab.
+services:
+  - type: web
+    name: syncwatch-server
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"
+      - key: ROOM_MAX_MEMBERS
+        value: "8"
+      - key: ROOM_EXPIRY_MS
+        value: "600000"
+      - key: LIVEKIT_URL
+        sync: false
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false
+      - key: TURN_HOST
+        sync: false
+      - key: TURN_SECRET
+        sync: false

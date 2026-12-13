@@ -3,7 +3,7 @@
 > Version: **v1** (field `v: 1` on all messages)  
 > Transport: JSON over WebSocket at `/ws`  
 > Validation: zod on server; typed Dart models mirror all schemas  
-> Status: **Stub** – full schemas implemented in M2
+> Status: **Active (v1)** — full schemas enforced on server & client
 
 ---
 

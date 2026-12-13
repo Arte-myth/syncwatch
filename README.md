@@ -3,18 +3,18 @@
 > Free, open-source, cross-platform watch-party app.  
 > Windows 10/11 + Android 8+ from a single Flutter codebase.
 
-## Status: M0 — Scaffolding & Spike
+## Status: M0–M8 Implemented
 
 ---
 
-## Features (target)
+## Features
 
-- **Three sync modes:** stream from host (Mode A), everyone has the file (Mode B), URL/YouTube (Mode C)
-- **Perfect sync:** NTP-style clock sync, drift correction, server-authoritative state
-- **Best-in-class player:** media_kit + libmpv/FFmpeg – every format, hardware decode, HDR, subtitles
-- **Voice chat:** self-hosted LiveKit, push-to-talk, auto-duck
-- **Text chat:** docked panel, stacked, floating-fade in fullscreen – never covers video
-- **No accounts, no analytics, no paid services**
+- **Three sync modes:** stream from host (Mode A WebRTC P2P + TURN + peer relay), everyone has the file (Mode B SHA-256 fingerprint matching), direct URL / YouTube IFrame / experimental Windows `yt-dlp` (Mode C)
+- **Synchronized playback engine:** NTP-style clock sync (`8`-round median RTT burst), `< 40 ms` / `40–400 ms` ±3% nudge / `>= 400 ms` hard seek drift controller, server-authoritative state, `Wait for everyone` auto-pause
+- **Custom player UI:** media_kit + libmpv/FFmpeg (HW decode + SW fallback, HDR tone-mapping, embedded/external subtitles, 200% local volume, chapter/media info, PiP, Windows shortcuts, Android gestures)
+- **Voice chat:** self-hosted LiveKit (`livekit_client`), NS/EC/AGC, Push-to-Talk (hotkey on Windows / hold button on Android), auto-duck movie volume, per-user gain, Android foreground service + Bluetooth audio routing
+- **Text chat:** docked panel, stacked portrait layout, floating-fade corner overlay in fullscreen — never obscures video
+- **Free & open-source only:** no accounts, no analytics, no proprietary backends
 
 ---
 
@@ -60,14 +60,29 @@ cd app
 flutter run -d <device-id>
 ```
 
+### Release packaging
+
+```powershell
+# Windows Release + Inno Setup Installer (bundles WebView2 Bootstrapper + LICENSES.md)
+.\infra\windows\build_installer.ps1
+
+# Android APK & Play App Bundle (optional: copy app/android/key.properties.example to key.properties)
+cd app
+flutter build apk --release
+flutter build appbundle --release
+```
+
 ### Run tests
 
 ```bash
-# Flutter
-cd app && flutter test
+# Flutter unit & widget tests
+cd app && flutter analyze --fatal-infos && flutter test test/
 
-# Server
-cd server && npm test
+# Server tests & typecheck
+cd server && npm run typecheck && npm test
+
+# Simulated 6-client sync harness
+cd tools/simulated-client && npm test
 ```
 
 ---
@@ -91,6 +106,7 @@ syncwatch/
 
 | Doc | Purpose |
 |-----|---------|
+| [USER_GUIDE.md](docs/USER_GUIDE.md) | End-user guide (modes, shortcuts, voice, calibration) |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | System design and component relationships |
 | [PROTOCOL.md](docs/PROTOCOL.md) | WebSocket wire protocol schemas |
 | [DECISIONS.md](docs/DECISIONS.md) | Architectural decision log |

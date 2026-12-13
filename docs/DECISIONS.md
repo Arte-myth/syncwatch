@@ -111,3 +111,35 @@
 4. Upgrade `riverpod_lint` to `^3.2.0` (native `analysis_server_plugin`, removing `custom_lint`), `freezed` to `^4.0.3`, and `riverpod_generator` to `^4.0.10` to resolve `analyzer` version constraints cleanly.
 
 **Rationale:** Keeps strict analyzer settings (`strict-casts`, `strict-inference`, `strict-raw-types`, `--fatal-infos`) intact while targeting Flutter 3.50.1 + Android compileSdk 36.
+
+---
+
+## D-013 | 2026-12-09 | Voice per-participant volume & Android background microphone FGS (M4)
+
+**Decision:** Use `flutter_webrtc`'s `Helper.setVolume(volume, remoteAudioTrack.mediaStreamTrack)` for per-participant gain (`0.0–1.0`) and `flutter_foreground_task` (`ForegroundServiceTypes.microphone`) for Android background/screen-off voice capture, paired with `LiveKit` NS/EC/AGC.
+
+**Rationale:** `livekit_client` 2.15.0 delegates track-level native volume directly to `flutter_webrtc`'s `Helper.setVolume`; pairing this with Android 14+ typed foreground service (`microphone`) prevents OS background audio kills.
+
+---
+
+## D-014 | 2026-12-09 | Mode A 12-byte binary DataChannel chunk framing (M6)
+
+**Decision:** Encode WebRTC DataChannel chunk frames with a fixed 12-byte big-endian binary header (`uint32 chunkIndex`, `uint32 totalChunkLength`, `uint32 byteOffset`) and reassemble via `ChunkAssembler` per peer, plus serialized outbound frames with SCTP `bufferedAmount` backpressure checks.
+
+**Rationale:** `libmpv` frequently opens concurrent HTTP Byte-Range requests (initial container header + MKV Cues index at EOF + background prefetch). Out-of-order/multiplexed binary frames cannot interleave or corrupt adjacent chunks when every frame is self-describing.
+
+---
+
+## D-015 | 2026-12-09 | Windows Inno Setup 6 installer with bundled WebView2 Bootstrapper (M8)
+
+**Decision:** Ship `infra/windows/syncwatch.iss` + `build_installer.ps1` (Inno Setup 6) bundling the Release executable + DLLs, `docs/LICENSES.md`, `syncwatch://join/` URL protocol registration, and Microsoft's official `MicrosoftEdgeWebview2Setup.exe` bootstrapper.
+
+**Rationale:** Ensures WebView2 is present on clean Windows 10 systems for M7 YouTube IFrame playback while honoring LGPL notice requirements without committing binary installers into git.
+
+---
+
+## D-016 | 2026-12-09 | `flutter_inappwebview: ^6.2.0-beta.3` for Android AGP 9.3.1 compatibility
+
+**Decision:** Upgrade `flutter_inappwebview` from `^6.1.5` to `^6.2.0-beta.3` (`flutter_inappwebview_android 1.2.0-beta.3`).
+
+**Rationale:** Flutter `3.50.1` enforces Gradle `>= 9.3.1` / AGP `9.3.1`, which removed `getDefaultProguardFile('proguard-android.txt')`. `flutter_inappwebview_android 1.1.3` (from `6.1.5`) fails evaluation on AGP 9, whereas `1.2.0-beta.3` switches to `proguard-android-optimize.txt` and builds cleanly alongside all other dependencies.

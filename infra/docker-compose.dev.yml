@@ -1,8 +1,8 @@
 # ── SyncWatch – Docker Compose (development, no TLS) ─────────────────────────
 # Usage: docker compose -f infra/docker-compose.dev.yml up
 #
-# This file runs the room server only.  LiveKit and coturn are added in later
-# milestones.  TLS is handled by Caddy in production (docker-compose.yml).
+# Runs the room server, LiveKit SFU (dev mode), and coturn locally with no
+# cloud account or TLS required.
 
 services:
   server:
@@ -19,6 +19,12 @@ services:
       NODE_ENV: development
       PORT: 3000
       LOG_LEVEL: debug
+      LIVEKIT_URL: ws://127.0.0.1:7880
+      LIVEKIT_API_KEY: devkey
+      LIVEKIT_API_SECRET: devsecret
+      TURN_HOST: 127.0.0.1
+      TURN_PORT: 3478
+      TURN_SECRET: dev_turn_secret
     env_file:
       - ../server/.env.example   # Override with a real .env locally
     restart: unless-stopped
@@ -27,3 +33,26 @@ services:
       interval: 10s
       timeout: 5s
       retries: 3
+
+  livekit:
+    image: livekit/livekit-server:latest
+    command: --dev --bind 0.0.0.0
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
+    restart: unless-stopped
+
+  coturn:
+    image: coturn/coturn:latest
+    ports:
+      - "3478:3478/udp"
+      - "3478:3478/tcp"
+    command:
+      - -n
+      - --log-file=stdout
+      - --listening-port=3478
+      - --use-auth-secret
+      - --static-auth-secret=dev_turn_secret
+      - --realm=syncwatch.local
+    restart: unless-stopped

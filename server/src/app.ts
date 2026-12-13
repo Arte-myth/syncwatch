@@ -7,6 +7,10 @@ import {
   handleGetRoom,
   IpRateLimiter,
 } from './routes/rooms.js';
+import {
+  handleLiveKitToken,
+  handleTurnCredentials,
+} from './routes/tokens.js';
 import { InMemoryRoomStore, type RoomStore } from './store/room_store.js';
 import { createWsHandler } from './ws/handler.js';
 
@@ -52,6 +56,20 @@ export function createSyncWatchServer(
     const roomMatch = /^\/rooms\/([A-Za-z0-9]+)$/.exec(url.pathname);
     if (roomMatch && req.method === 'GET') {
       handleGetRoom(req, res, roomMatch[1]!, store, joinLimiter);
+      return;
+    }
+
+    const lkMatch = /^\/rooms\/([A-Za-z0-9]+)\/livekit-token$/.exec(url.pathname);
+    if (lkMatch && req.method === 'POST') {
+      void handleLiveKitToken(req, res, lkMatch[1]!, store);
+      return;
+    }
+
+    const turnMatch = /^\/rooms\/([A-Za-z0-9]+)\/turn-credentials$/.exec(
+      url.pathname,
+    );
+    if (turnMatch && req.method === 'GET') {
+      handleTurnCredentials(req, res, turnMatch[1]!, store);
       return;
     }
 

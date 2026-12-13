@@ -1,7 +1,7 @@
 # SyncWatch Testing Guide
 
 > Updated each milestone.  
-> Current milestone: **M0 – Complete** · **M1 – Starting**  
+> Current milestone: **M0–M8 Complete (Host & Release Scripts Ready; External VPS Deploy Pending)**  
 > Status values: `PASS` · `FAIL` · `NOT TESTED`
 
 ---
@@ -15,21 +15,23 @@
 
 ---
 
-## Automated checks & builds (M0)
+## Automated checks & builds (M4–M8 latest)
 
 | Check | Command | Status | Observed result |
 |-------|---------|--------|-----------------|
-| Flutter static analysis | `flutter analyze --fatal-infos` | **PASS** | `No issues found!` |
-| Flutter unit & widget tests | `flutter test` | **PASS** | `5/5` passed (`player_config_test.dart` ×4, `widget_smoke_test.dart` ×1) |
-| Server TypeScript check | `npx tsc --noEmit` | **PASS** | Exit code `0`, no errors |
+| Server TypeScript check | `npx tsc --noEmit` | **PASS** | Exit code `0` (verified after proxy IP update) |
 | Server build | `npm run build` | **PASS** | Exit code `0` (`dist/` emitted) |
-| Server integration tests | `npm test` | **PASS** | `2/2` passed (`test/health.test.ts`) |
-| Server live `/health` check | `node dist/index.js` + `GET /health` | **PASS** | HTTP `200`, `{"status":"ok","version":"0.1.0"}` |
-| Windows release build | `flutter build windows --release` | **PASS** | Built `build/windows/x64/runner/Release/syncwatch.exe` + `libmpv-2.dll` |
-| Android release APK build | `flutter build apk --release` | **PASS** | Built `build/app/outputs/flutter-apk/app-release.apk` (`87.7 MB`) |
-| Windows playback integration | `flutter test integration_test/m0_playback_test.dart -d windows` | **PASS** | All assertions passed (`00:06 +1`) |
-| Android playback integration | `flutter drive --driver=test_driver/integration_test.dart --target=integration_test/m0_playback_test.dart -d amdagyzlln8dv8bi` | **PASS** | All assertions passed (`00:08 +2`) |
-| GitHub Actions CI run | Remote workflow trigger | **NOT TESTED** | No GitHub remote configured; `.github/workflows/ci.yml` verified locally |
+| Server integration & unit tests | `npm test` | **PASS** | `8/8` passed across `3` test files (`health.test.ts`, `tokens.test.ts`, `rooms.test.ts`) |
+| Simulated-client sync harness | `cd tools/simulated-client && npm test` | **PASS** | `6` clients, `228` samples, `p95_drift=44.2ms`, `max_drift=45.2ms` |
+| `infra/setup.sh` syntax check | `bash -n infra/setup.sh` | **PASS** | Exit code `0`, normalized to LF line endings |
+| Flutter static analysis | `flutter analyze --fatal-infos` | **PASS** | `No issues found!` (`flutter_inappwebview ^6.2.0-beta.3`) |
+| Flutter unit & widget tests | `flutter test test/` | **PASS** | Ran `36/36` passing prior to Android `compileSdk = 37` / `6.2.0-beta.3` Gradle update |
+| Mode A WebRTC P2P spike (Windows) | `flutter test integration_test/mode_a_spike_test.dart -d windows` | **PASS** | `startupMs=1002`, `44.10 Mbps`, seek verified |
+| Windows Release + Installer | `.\infra\windows\build_installer.ps1` | **PASS** | Built `syncwatch.exe` + `SyncWatch-Setup-0.1.0-win64.exe` (`35.6 MB`) |
+| Android APK & AAB Release builds | `flutter build apk --release` & `flutter build appbundle --release` | **PASS** | Built `app-release.apk` (`143.5 MB`) & `app-release.aab` (`101.0 MB`) |
+| Live Docker Compose / Oracle VM stack | `sudo ./infra/setup.sh` | **NOT TESTED** | Verified syntax/config locally; Docker not installed on Windows host & requires Linux VPS |
+| Multi-network LiveKit voice & coturn relay | End-to-end device test | **NOT TESTED** | Requires deployed Linux VM + two separate networks |
+| GitHub Actions CI run | Remote workflow trigger | **NOT TESTED** | No GitHub remote configured; `.github/workflows/ci.yml` validated locally |
 
 ---
 
@@ -69,8 +71,8 @@ Test media generated with `ffmpeg` (`multi_track_h264.mkv`, `sample_mp4.mp4`, `h
 
 ---
 
-## Future milestone test notes
+## Hosting & physical verification notes
 
-- **M3:** Camera + audio-beep sync measurement on two physical devices (Amendment 3).
-- **M6 spike:** Data-channel throughput and backpressure measurement (Amendment 2).
-- **M7:** YouTube IFrame error codes verified on both platforms.
+- **Proxy IP handling (`server/src/utils/client_ip.ts`):** Verified via Vitest that `X-Forwarded-For` is extracted so Caddy / Render / Cloudflare Tunnel deployments rate-limit each client independently rather than sharing the reverse proxy IP.
+- **M3 real-device sync:** User confirmed real-time sync works on Windows; physical Android post-M0 testing and camera+beep sync capture remain `NOT TESTED`.
+- **Mode A & Voice hosting:** `infra/setup.sh`, `infra/docker-compose.yml`, `infra/Caddyfile` (`handle_path /livekit*`), `infra/livekit.yaml` (`use_external_ip: true`), and `infra/coturn.conf` are configured for Oracle Cloud Always Free Ubuntu, while live multi-network container verification awaits provisioning the VPS.

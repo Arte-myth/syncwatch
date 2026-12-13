@@ -15,6 +15,7 @@ import {
   type RoomStore,
 } from '../store/room_store.js';
 import { logger } from '../utils/logger.js';
+import { getClientIp } from '../utils/client_ip.js';
 import { IpRateLimiter } from '../routes/rooms.js';
 
 interface ConnectionContext {
@@ -497,7 +498,7 @@ export function createWsHandler(
   }
 
   wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
-    const remoteAddr = req.socket.remoteAddress ?? 'unknown';
+    const remoteAddr = getClientIp(req);
     const ctx: ConnectionContext = {
       ws,
       remoteAddr,

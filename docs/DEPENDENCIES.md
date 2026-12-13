@@ -32,6 +32,14 @@
 | logger | ^2.5.0 | 2.8.0 | Structured logging | MIT |
 | uuid | ^4.5.1 | 4.6.0 | UUID generation | MIT |
 | equatable | ^2.0.7 | 2.1.0 | Value equality | MIT |
+| window_manager | ^0.7.2 | 0.7.2 | Windows minimum size & fullscreen persistence (M1) | MIT |
+| desktop_drop | ^0.8.0 | 0.8.0 | Drag-and-drop media & external subtitle files on Windows (M1) | MIT |
+| wakelock_plus | ^1.8.2 | 1.8.2 | Keep screen awake during playback (M1) | BSD-3-Clause |
+| livekit_client | ^2.15.0 | 2.15.0 | LiveKit voice chat SDK with EC/NS/AGC & Bluetooth routing (M4) | Apache-2.0 |
+| flutter_foreground_task | ^11.0.3 | 11.0.3 | Android foreground microphone service for background voice (M4) | MIT |
+| permission_handler | ^13.1.1 | 13.1.1 | Android runtime microphone, Bluetooth & notification permissions (M4) | MIT |
+| flutter_webrtc | ^1.7.0 | 1.7.0 | WebRTC DataChannels for Mode A P2P file streaming (M6) | MIT |
+| flutter_inappwebview | ^6.2.0-beta.3 | 6.2.0-beta.3 | Cross-platform WebView (WebView2 + Android) for YouTube IFrame (M7; beta.3 required for AGP 9.3.1 proguard fix) | Apache-2.0 |
 
 ### Dev dependencies
 
@@ -44,13 +52,9 @@
 | riverpod_lint | ^3.2.0 | 3.2.0 | Riverpod native `analysis_server_plugin` linter |
 | flutter_lints | ^5.0.0 | 5.0.0 | Official Flutter lint rules |
 
-### Future milestones (not yet in pubspec)
+### All milestone packages resolved
 
-| Package | Milestone | Purpose |
-|---------|-----------|---------|
-| livekit_client | M4 | LiveKit voice SDK |
-| flutter_webrtc | M6 | WebRTC data channels (Mode A) |
-| flutter_inappwebview | M7 | WebView for YouTube IFrame |
+Every milestone dependency (`livekit_client` M4, `flutter_webrtc` M6, `flutter_inappwebview` M7) is now pinned and resolved in `app/pubspec.lock`.
 
 ---
 
