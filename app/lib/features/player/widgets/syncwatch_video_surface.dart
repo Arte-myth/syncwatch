@@ -308,34 +308,6 @@ class SyncWatchVideoSurfaceState extends State<SyncWatchVideoSurface> {
               },
             ),
 
-            // ── Error banner ──────────────────────────────────────────────
-            if (displayedError != null)
-              Center(
-                child: Container(
-                  margin: const EdgeInsets.all(24),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade900.withAlpha(220),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        displayedError,
-                        style: const TextStyle(color: Colors.white),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: () => setState(() => _mpvError = null),
-                        child: const Text('Dismiss'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
             // ── Custom Controls Overlay ───────────────────────────────────
             StreamBuilder<bool>(
               stream: widget.controller.playingStream,
@@ -462,6 +434,56 @@ class SyncWatchVideoSurfaceState extends State<SyncWatchVideoSurface> {
                 left: 16,
                 right: 16,
                 child: widget.bannerWidget!,
+              ),
+
+            // ── Error banner (positioned clear of center play/pause) ─────
+            if (displayedError != null)
+              Positioned(
+                top: 56,
+                left: 16,
+                right: 16,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: Material(
+                      color: Colors.red.shade900.withAlpha(235),
+                      borderRadius: BorderRadius.circular(10),
+                      elevation: 4,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.error_outline,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: Text(
+                                displayedError,
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            TextButton(
+                              onPressed: () =>
+                                  setState(() => _mpvError = null),
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.white,
+                              ),
+                              child: const Text('Dismiss'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
 
             // ── Optional fullscreen floating chat overlay (M2) ───────────

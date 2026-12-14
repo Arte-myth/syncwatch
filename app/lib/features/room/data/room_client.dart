@@ -21,14 +21,17 @@ class RoomClient {
   RoomClient({
     required this.serverBaseUrl,
     http.Client? httpClient,
+    this.keepaliveInterval = const Duration(minutes: 4),
   }) : _http = httpClient ?? http.Client();
 
   final String serverBaseUrl;
   final http.Client _http;
+  final Duration keepaliveInterval;
 
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _wsSub;
   Timer? _reconnectTimer;
+  Timer? _keepaliveTimer;
   bool _explicitlyClosed = false;
   int _reconnectAttempts = 0;
 
@@ -188,6 +191,7 @@ class RoomClient {
         _memberId = decoded['memberId'] as String?;
         _resumeToken = decoded['resumeToken'] as String?;
         _reconnectAttempts = 0;
+        _startKeepalive();
         _phaseCtrl.add(RoomConnectionPhase.connected);
       } else if (type == 'error') {
         final code = decoded['code'] as String? ?? 'ERROR';
@@ -198,6 +202,8 @@ class RoomClient {
             code == 'ROOM_FULL' ||
             code == 'VERSION_MISMATCH') {
           _explicitlyClosed = true;
+          _keepaliveTimer?.cancel();
+          _keepaliveTimer = null;
         }
       }
 
@@ -254,9 +260,32 @@ class RoomClient {
     send({'type': 'typing', 'isTyping': isTyping});
   }
 
+  void _startKeepalive() {
+    _keepaliveTimer?.cancel();
+    _keepaliveTimer = Timer.periodic(keepaliveInterval, (_) {
+      _sendKeepalive();
+    });
+  }
+
+  @visibleForTesting
+  void startKeepaliveForTest() => _startKeepalive();
+
+  @visibleForTesting
+  bool get isKeepaliveActive => _keepaliveTimer?.isActive ?? false;
+
+  Future<void> _sendKeepalive() async {
+    try {
+      await _http.get(_httpUri('/health')).timeout(const Duration(seconds: 6));
+    } catch (_) {
+      // Best-effort keepalive; WebSocket reconnect handles actual drops.
+    }
+  }
+
   Future<void> disconnect() async {
     _explicitlyClosed = true;
     _reconnectTimer?.cancel();
+    _keepaliveTimer?.cancel();
+    _keepaliveTimer = null;
     await _wsSub?.cancel();
     await _channel?.sink.close();
     _channel = null;
