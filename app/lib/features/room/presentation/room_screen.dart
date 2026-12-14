@@ -34,6 +34,18 @@ import '../data/user_identity_store.dart';
 import 'member_list_panel.dart';
 import 'settings_sheet.dart';
 
+/// Returns true when the current primary focus is inside an [EditableText] or
+/// [TextField] (such as room chat or a modal dialog).
+bool isPrimaryFocusTextInput() {
+  final primaryCtx = FocusManager.instance.primaryFocus?.context;
+  if (primaryCtx == null) return false;
+  if (primaryCtx.widget is EditableText) return true;
+  if (primaryCtx.findAncestorWidgetOfExactType<EditableText>() != null) {
+    return true;
+  }
+  return primaryCtx.findAncestorWidgetOfExactType<TextField>() != null;
+}
+
 /// Room screen integrating the custom player, sync engine, Mode B/C sources,
 /// live member list, reconnect status, and three-layout text chat.
 class RoomScreen extends ConsumerStatefulWidget {
@@ -960,7 +972,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
   }
 
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
-    if (FocusManager.instance.primaryFocus?.context?.widget is EditableText) {
+    if (isPrimaryFocusTextInput()) {
       return KeyEventResult.ignored;
     }
     final voice = _voiceCtrl;
@@ -1136,6 +1148,20 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
       ),
     );
 
+    final clickableVideo = Focus(
+      focusNode: _focusNode,
+      autofocus: true,
+      onKeyEvent: _handleKey,
+      child: Listener(
+        onPointerDown: (_) {
+          if (!_focusNode.hasFocus) {
+            _focusNode.requestFocus();
+          }
+        },
+        child: videoWidget,
+      ),
+    );
+
     final sidebar = _buildSidebar(
       useDockedLayout ? ChatLayoutMode.docked : ChatLayoutMode.stacked,
     );
@@ -1145,10 +1171,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _uiState.isFullscreen) _toggleFullscreen();
       },
-      child: KeyboardListener(
-        focusNode: _focusNode,
-        onKeyEvent: (e) => _handleKey(_focusNode, e),
-        child: Scaffold(
+      child: Scaffold(
           appBar: _uiState.isFullscreen
               ? null
               : AppBar(
@@ -1240,11 +1263,11 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
                   ],
                 ),
           body: _uiState.isFullscreen
-              ? videoWidget
+              ? clickableVideo
               : useDockedLayout
                   ? Row(
                       children: [
-                        Expanded(child: videoWidget),
+                        Expanded(child: clickableVideo),
                         if (_showDockedChat) sidebar,
                       ],
                     )
@@ -1252,12 +1275,11 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
                       children: [
                         AspectRatio(
                           aspectRatio: 16 / 9,
-                          child: videoWidget,
+                          child: clickableVideo,
                         ),
                         Expanded(child: sidebar),
                       ],
                     ),
-        ),
       ),
     );
   }

@@ -184,11 +184,17 @@ class VoiceControlsBar extends StatelessWidget {
                   ],
                   if (s.errorMessage != null) ...[
                     const SizedBox(width: 8),
-                    Text(
-                      s.errorMessage!,
-                      style: const TextStyle(
-                        color: Colors.redAccent,
-                        fontSize: 12,
+                    Tooltip(
+                      message: s.errorMessage!,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 260),
+                        child: SelectableText(
+                          s.errorMessage!,
+                          style: const TextStyle(
+                            color: Colors.redAccent,
+                            fontSize: 12,
+                          ),
+                        ),
                       ),
                     ),
                   ],
