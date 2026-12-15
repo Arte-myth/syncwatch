@@ -16,6 +16,8 @@ import '../../../core/player/player_ui_state.dart';
 import '../../../core/player/window_state_service.dart';
 import '../../../core/protocol/protocol_models.dart';
 import '../../../core/sync/sync_engine.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/sw_widgets.dart';
 import '../../chat/presentation/chat_panel.dart';
 import '../../player/widgets/syncwatch_video_surface.dart';
 import '../../sources/local_file_source.dart';
@@ -279,28 +281,66 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
             measuredUploadMbps: measuredMbps,
           );
           return AlertDialog(
-            title: const Text('Start Mode A P2P Stream'),
+            title: const Row(
+              children: [
+                Icon(Icons.bolt_rounded, color: SwColors.warning),
+                SizedBox(width: 8),
+                Expanded(child: Text('Stream Your File (P2P)')),
+              ],
+            ),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('File: $fileName'),
-                  Text(
-                    'Est. Video Bitrate: ${assessment.videoBitrateMbps.toStringAsFixed(1)} Mbps • '
-                    'Viewers: $viewerCount',
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: SwColors.canvas.withAlpha(160),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: SwColors.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          fileName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Video Bitrate: ${assessment.videoBitrateMbps.toStringAsFixed(1)} Mbps  •  '
+                          'Viewers: $viewerCount',
+                          style: const TextStyle(
+                            color: SwColors.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Est. Upload Needed: ${assessment.requiredUploadMbps.toStringAsFixed(1)} Mbps',
+                          style: TextStyle(
+                            color: assessment.sufficient
+                                ? SwColors.success
+                                : SwColors.warning,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  Text(
-                    'Est. Required Host Upload (peer-assisted): '
-                    '${assessment.requiredUploadMbps.toStringAsFixed(1)} Mbps',
-                  ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: uploadCtrl,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
-                      labelText: 'Available Upload Speed (Mbps)',
-                      border: OutlineInputBorder(),
+                      labelText: 'Your Upload Speed (Mbps)',
                     ),
                     onChanged: (_) => setDialogState(() {}),
                   ),
@@ -308,8 +348,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
                   DropdownButtonFormField<int?>(
                     initialValue: selectedCapBytes,
                     decoration: const InputDecoration(
-                      labelText: 'Host Upload Cap',
-                      border: OutlineInputBorder(),
+                      labelText: 'Upload Speed Limit',
                     ),
                     items: const [
                       DropdownMenuItem(value: null, child: Text('Unlimited')),
@@ -329,14 +368,35 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
                     onChanged: (v) => setDialogState(() => selectedCapBytes = v),
                   ),
                   if (!assessment.sufficient && assessment.warningMessage != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: Text(
-                        assessment.warningMessage!,
-                        style: const TextStyle(
-                          color: Colors.orangeAccent,
-                          fontSize: 12,
+                    Container(
+                      margin: const EdgeInsets.only(top: 12),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: SwColors.warning.withAlpha(28),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: SwColors.warning.withAlpha(110),
                         ),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(
+                            Icons.warning_amber_rounded,
+                            size: 16,
+                            color: SwColors.warning,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              assessment.warningMessage!,
+                              style: const TextStyle(
+                                color: SwColors.warning,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                 ],
@@ -661,26 +721,83 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
     final ctrl = TextEditingController();
     final url = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Stream URL / YouTube (Mode C)'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'https://youtu.be/... or direct .mp4/.m3u8 URL',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
-            child: const Text('Load'),
-          ),
-        ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final text = ctrl.text.trim();
+          final preview = text.isEmpty ? null : UrlClassifier.classify(text);
+          final chipInfo = switch (preview?.kind) {
+            UrlKind.youtube => (
+                'YouTube Video Detected',
+                SwColors.danger,
+                Icons.smart_display_rounded,
+              ),
+            UrlKind.directMedia => (
+                'Direct Media Stream Detected',
+                SwColors.success,
+                Icons.play_circle_outline_rounded,
+              ),
+            UrlKind.other => (
+                'Webpage URL',
+                SwColors.warning,
+                Icons.public_rounded,
+              ),
+            UrlKind.invalid || null => null,
+          };
+
+          return AlertDialog(
+            title: const Row(
+              children: [
+                Icon(Icons.link_rounded),
+                SizedBox(width: 8),
+                Expanded(child: Text('Watch a Link or YouTube')),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Paste a YouTube link or direct .mp4 / .mkv / .m3u8 URL. Everyone loads it directly.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: SwColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: ctrl,
+                  autofocus: true,
+                  onChanged: (_) => setDialogState(() {}),
+                  onSubmitted: (_) => Navigator.of(ctx).pop(ctrl.text.trim()),
+                  decoration: const InputDecoration(
+                    labelText: 'Video URL',
+                    hintText: 'https://youtu.be/... or https://.../video.mp4',
+                  ),
+                ),
+                if (chipInfo != null) ...[
+                  const SizedBox(height: 10),
+                  Chip(
+                    avatar: Icon(chipInfo.$3, size: 16, color: chipInfo.$2),
+                    label: Text(
+                      chipInfo.$1,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
+                child: const Text('Load Video'),
+              ),
+            ],
+          );
+        },
       ),
     );
     ctrl.dispose();
@@ -1015,24 +1132,264 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
     }
   }
 
+  Future<void> _openSourcePickerSheet() async {
+    final cs = Theme.of(context).colorScheme;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SwSectionHeader(
+                icon: Icons.video_library_outlined,
+                title: 'Choose What to Watch',
+                subtitle: 'Pick how your room receives the video.',
+              ),
+              const SizedBox(height: 14),
+              SwSurfaceCard(
+                padding: const EdgeInsets.all(14),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _hostStreamLocalFile();
+                },
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: cs.primary.withAlpha(32),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(Icons.bolt_rounded, color: cs.primary),
+                    ),
+                    const SizedBox(width: 14),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Stream My File (P2P)',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14.5,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Only you need the file. Streams bytes directly to friends.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: SwColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: SwColors.textMuted,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              SwSurfaceCard(
+                padding: const EdgeInsets.all(14),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _hostPickLocalFile();
+                },
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: cs.secondary.withAlpha(32),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.folder_copy_outlined,
+                        color: cs.secondary,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Everyone Has the File',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14.5,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Zero bandwidth — everyone plays their own copy in sync.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: SwColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: SwColors.textMuted,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              SwSurfaceCard(
+                padding: const EdgeInsets.all(14),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _openUrlDialog();
+                },
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: SwColors.warning.withAlpha(32),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.link_rounded,
+                        color: SwColors.warning,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Watch a Link or YouTube',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14.5,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Paste a YouTube link or direct .mp4 / .m3u8 stream URL.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: SwColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: SwColors.textMuted,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyVideoStage(ColorScheme cs) {
+    if (_playbackState.sourceId != null || _activeYouTubeSource != null) {
+      return const SizedBox.shrink();
+    }
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: SwSurfaceCard(
+          padding: const EdgeInsets.all(22),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: cs.primary.withAlpha(30),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    _canControl
+                        ? Icons.smart_display_outlined
+                        : Icons.hourglass_top_rounded,
+                    size: 32,
+                    color: cs.primary,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  _canControl
+                      ? 'Ready to Watch Together'
+                      : 'Waiting for Host',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _canControl
+                      ? 'Pick a video file to stream, match local files, or paste a link.'
+                      : 'The host hasn\'t started a video yet. Grab some popcorn!',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: SwColors.textSecondary,
+                    fontSize: 13,
+                    height: 1.35,
+                  ),
+                ),
+                if (_canControl) ...[
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: _openSourcePickerSheet,
+                    icon: const Icon(Icons.video_library_outlined),
+                    label: const Text('Choose Video Source'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget? _buildBanner() {
     if (_phase == RoomConnectionPhase.reconnecting) {
-      return _BannerCard(
-        color: Colors.amber.shade900.withAlpha(220),
+      return const _BannerCard(
+        color: Color(0xEB5B3606),
+        icon: Icons.wifi_off_rounded,
         text: 'Connection lost — reconnecting...',
       );
     }
     if (_playbackState.systemPausedByMember != null) {
       return _BannerCard(
-        color: Colors.indigo.shade900.withAlpha(230),
+        color: const Color(0xEB1D264B),
+        icon: Icons.hourglass_bottom_rounded,
         text: 'Waiting for ${_playbackState.systemPausedByMember} to buffer...',
       );
     }
     if (_needsLocalCopySelection) {
       return _BannerCard(
-        color: const Color(0xE61E1E2E),
+        color: const Color(0xEB181B2C),
+        icon: Icons.folder_open_rounded,
         text:
-            'Mode B: Select your copy of "${_playbackState.sourceMeta['fileName'] ?? 'video'}"',
+            'Select your copy of "${_playbackState.sourceMeta['fileName'] ?? 'video'}"',
         actionLabel: 'Select File',
         onAction: _viewerPickCopy,
       );
@@ -1042,6 +1399,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final controller = ref.watch(playerControllerProvider);
     final width = MediaQuery.sizeOf(context).width;
     final useDockedLayout = !_uiState.isFullscreen && width >= 720;
@@ -1113,21 +1471,44 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
       isRoomMode: true,
       unreadChatCount: _unreadChat,
       errorMessage: _errorBanner,
+      emptyStateWidget: _buildEmptyVideoStage(cs),
       bannerWidget: _buildBanner(),
       floatingOverlayWidget: Stack(
         children: [
           if (_floatingReactions.isNotEmpty)
             Positioned(
               right: 24,
-              bottom: 90,
-              child: Column(
-                children: [
-                  for (final e in _floatingReactions)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Text(e, style: const TextStyle(fontSize: 28)),
-                    ),
-                ],
+              bottom: 92,
+              child: IgnorePointer(
+                child: Column(
+                  children: [
+                    for (var i = 0; i < _floatingReactions.length; i++)
+                      TweenAnimationBuilder<double>(
+                        key: ValueKey('react_${i}_${_floatingReactions[i]}'),
+                        tween: Tween(begin: 0, end: 1),
+                        duration: const Duration(milliseconds: 900),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, t, child) => Opacity(
+                          opacity: (1 - (t - 0.5).clamp(0.0, 0.5) * 2)
+                              .clamp(0.0, 1.0),
+                          child: Transform.translate(
+                            offset: Offset(0, -28 * t),
+                            child: Transform.scale(
+                              scale: 0.8 + 0.35 * (t < 0.3 ? t / 0.3 : 1.0),
+                              child: child,
+                            ),
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Text(
+                            _floatingReactions[i],
+                            style: const TextStyle(fontSize: 30),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           if (_uiState.isFullscreen)
@@ -1176,55 +1557,131 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
               ? null
               : AppBar(
                   leading: IconButton(
-                    icon: const Icon(Icons.arrow_back),
+                    tooltip: 'Leave room',
+                    icon: const Icon(Icons.arrow_back_rounded),
                     onPressed: () {
                       _client?.disconnect();
                       context.go('/');
                     },
                   ),
-                  title: Text(
-                    'Room ${widget.roomCode}'
-                    '${_waitForEveryone ? '' : ' (No Wait)'}',
+                  titleSpacing: 4,
+                  title: Row(
+                    children: [
+                      SwGlassPill(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        onTap: () {
+                          Clipboard.setData(
+                            ClipboardData(text: widget.roomCode),
+                          );
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Copied room code: ${widget.roomCode}',
+                              ),
+                            ),
+                          );
+                        },
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              widget.roomCode,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.2,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            const Icon(
+                              Icons.copy_rounded,
+                              size: 13,
+                              color: SwColors.textSecondary,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      SwGlassPill(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 5,
+                        ),
+                        borderColor: _phase == RoomConnectionPhase.connected
+                            ? (_localDriftMs.abs() < 80
+                                ? SwColors.success.withAlpha(90)
+                                : SwColors.warning.withAlpha(110))
+                            : SwColors.warning.withAlpha(110),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SwPulseDot(
+                              size: 7,
+                              pulse: _phase == RoomConnectionPhase.connected,
+                              color: _phase == RoomConnectionPhase.connected
+                                  ? (_localDriftMs.abs() < 80
+                                      ? SwColors.success
+                                      : SwColors.warning)
+                                  : SwColors.warning,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              _phase == RoomConnectionPhase.connected
+                                  ? '${_localDriftMs >= 0 ? '+' : ''}$_localDriftMs ms'
+                                  : _phase == RoomConnectionPhase.reconnecting
+                                      ? 'Reconnecting'
+                                      : 'Connecting',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (!_waitForEveryone && width >= 620) ...[
+                        const SizedBox(width: 8),
+                        const Text(
+                          'No Wait',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: SwColors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   actions: [
                     if (_canControl)
-                      PopupMenuButton<String>(
-                        icon: const Icon(Icons.video_library_outlined),
-                        tooltip: 'Choose video source',
-                        onSelected: (choice) {
-                          if (choice == 'modeA') {
-                            _hostStreamLocalFile();
-                          } else if (choice == 'modeB') {
-                            _hostPickLocalFile();
-                          } else if (choice == 'modeC') {
-                            _openUrlDialog();
-                          }
-                        },
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(
-                            value: 'modeA',
-                            child: Text('Mode A: Stream my local file (P2P)'),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: FilledButton.tonalIcon(
+                          onPressed: _openSourcePickerSheet,
+                          icon: const Icon(
+                            Icons.video_library_outlined,
+                            size: 18,
                           ),
-                          PopupMenuItem(
-                            value: 'modeB',
-                            child: Text('Mode B: Everyone has the file'),
-                          ),
-                          PopupMenuItem(
-                            value: 'modeC',
-                            child: Text('Mode C: Direct media URL'),
-                          ),
-                        ],
+                          label: Text(width >= 560 ? 'Choose Video' : 'Video'),
+                        ),
                       ),
                     if (_localFileStatus == FileMatchStatus.mismatch)
                       const Padding(
                         padding: EdgeInsets.symmetric(horizontal: 4),
-                        child: Icon(
-                          Icons.warning_amber,
-                          color: Colors.orangeAccent,
+                        child: Tooltip(
+                          message: 'Local file mismatch — check Settings offset',
+                          child: Icon(
+                            Icons.warning_amber_rounded,
+                            color: SwColors.warning,
+                          ),
                         ),
                       ),
                     IconButton(
-                      icon: const Icon(Icons.link),
+                      icon: const Icon(Icons.link_rounded),
                       tooltip: 'Copy invite link',
                       onPressed: () {
                         Clipboard.setData(
@@ -1255,7 +1712,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
                           const BoxConstraints(minWidth: 48, minHeight: 48),
                       child: IconButton(
                         key: const Key('room_settings_button'),
-                        icon: const Icon(Icons.settings_outlined),
+                        icon: const Icon(Icons.tune_rounded),
                         tooltip: 'Room & Sync Settings',
                         onPressed: _openRoomSettings,
                       ),
@@ -1285,36 +1742,42 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
   }
 
   Widget _buildSidebar(ChatLayoutMode chatLayout) {
-    final tabBar = Row(
-      children: [
-        Expanded(
-          child: TextButton(
-            onPressed: () => setState(() {
-              _sideTab = 0;
-              _unreadChat = 0;
-            }),
-            child: Text(
-              'Chat',
-              style: TextStyle(
-                fontWeight:
-                    _sideTab == 0 ? FontWeight.bold : FontWeight.normal,
+    final cs = Theme.of(context).colorScheme;
+    final tabBar = Container(
+      color: const Color(0xFF0E1019),
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+      child: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: SwColors.canvas,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: SwColors.border),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: _SidebarTabButton(
+                label: 'Chat',
+                selected: _sideTab == 0,
+                accent: cs.primary,
+                onTap: () => setState(() {
+                  _sideTab = 0;
+                  _unreadChat = 0;
+                }),
               ),
             ),
-          ),
-        ),
-        Expanded(
-          child: TextButton(
-            onPressed: () => setState(() => _sideTab = 1),
-            child: Text(
-              'Members (${_members.length})',
-              style: TextStyle(
-                fontWeight:
-                    _sideTab == 1 ? FontWeight.bold : FontWeight.normal,
+            const SizedBox(width: 4),
+            Expanded(
+              child: _SidebarTabButton(
+                label: 'Members (${_members.length})',
+                selected: _sideTab == 1,
+                accent: cs.primary,
+                onTap: () => setState(() => _sideTab = 1),
               ),
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
 
     final body = _sideTab == 0
@@ -1334,7 +1797,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
           );
 
     return SizedBox(
-      width: chatLayout == ChatLayoutMode.docked ? 320 : double.infinity,
+      width: chatLayout == ChatLayoutMode.docked ? 330 : double.infinity,
       child: Column(
         children: [
           if (_p2pManager != null &&
@@ -1353,45 +1816,44 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
                     : hasDirect
                         ? 'P2P: Direct'
                         : 'P2P: Connecting...';
-                return Material(
-                  color: const Color(0xFF1A2030),
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    child: Row(
-                      children: [
-                        Icon(
-                          hasRelay ? Icons.swap_horiz : Icons.bolt,
-                          size: 15,
-                          color: hasRelay
-                              ? Colors.amberAccent
-                              : Colors.greenAccent,
+                return Container(
+                  color: const Color(0xFF131929),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  child: Row(
+                    children: [
+                      Icon(
+                        hasRelay ? Icons.swap_horiz_rounded : Icons.bolt_rounded,
+                        size: 15,
+                        color: hasRelay ? SwColors.warning : SwColors.success,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          label,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                        const SizedBox(width: 6),
-                        Expanded(
+                      ),
+                      if (_isHostingModeA) ...[
+                        TextButton(
+                          onPressed: () {
+                            final next = !_modeASharingPaused;
+                            _p2pManager?.setSharingPaused(next);
+                            setState(() => _modeASharingPaused = next);
+                          },
                           child: Text(
-                            label,
-                            style: const TextStyle(fontSize: 12),
+                            _modeASharingPaused ? 'Resume Share' : 'Pause',
                           ),
                         ),
-                        if (_isHostingModeA) ...[
-                          TextButton(
-                            onPressed: () {
-                              final next = !_modeASharingPaused;
-                              _p2pManager?.setSharingPaused(next);
-                              setState(() => _modeASharingPaused = next);
-                            },
-                            child: Text(
-                              _modeASharingPaused ? 'Resume Share' : 'Pause',
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: _stopModeASharing,
-                            child: const Text('Stop'),
-                          ),
-                        ],
+                        TextButton(
+                          onPressed: _stopModeASharing,
+                          child: const Text('Stop'),
+                        ),
                       ],
-                    ),
+                    ],
                   ),
                 );
               },
@@ -1411,16 +1873,59 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
   }
 }
 
+class _SidebarTabButton extends StatelessWidget {
+  const _SidebarTabButton({
+    required this.label,
+    required this.selected,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? accent.withAlpha(42) : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(
+            color: selected ? accent.withAlpha(110) : Colors.transparent,
+          ),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? Colors.white : SwColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _BannerCard extends StatelessWidget {
   const _BannerCard({
     required this.color,
     required this.text,
+    this.icon,
     this.actionLabel,
     this.onAction,
   });
 
   final Color color;
   final String text;
+  final IconData? icon;
   final String? actionLabel;
   final VoidCallback? onAction;
 
@@ -1428,16 +1933,29 @@ class _BannerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: color,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      borderRadius: BorderRadius.circular(14),
+      elevation: 4,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white24),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            if (icon != null) ...[
+              Icon(icon, size: 17, color: Colors.white),
+              const SizedBox(width: 8),
+            ],
             Flexible(
               child: Text(
                 text,
-                style: const TextStyle(color: Colors.white),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
                 textAlign: TextAlign.center,
               ),
             ),

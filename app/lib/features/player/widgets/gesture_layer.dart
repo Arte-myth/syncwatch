@@ -1,14 +1,17 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 
+import '../../../core/theme/app_theme.dart';
+
 /// Handles platform-appropriate gestures and drag-and-drop around the video:
 /// - **Android:** double-tap left/right = ∓10 s, vertical swipe left/right =
-///   brightness/volume with HUD, pinch-to-zoom (`1.0x–3.0x`), tap toggles controls.
+///   brightness/volume with animated HUD, pinch-to-zoom (`1.0x–3.0x`), tap toggles controls.
 /// - **Windows:** double-click toggles fullscreen, mouse-wheel adjusts volume,
 ///   drag-and-drop opens video or external subtitle files.
 class PlayerGestureLayer extends StatefulWidget {
@@ -43,6 +46,7 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
   bool _draggingFiles = false;
   String? _hudLabel;
   IconData? _hudIcon;
+  double? _hudProgress;
   Timer? _hudTimer;
 
   // Vertical swipe tracking
@@ -58,14 +62,20 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
     super.dispose();
   }
 
-  void _showHud(IconData icon, String label) {
+  void _showHud(IconData icon, String label, {double? progress}) {
     _hudTimer?.cancel();
     setState(() {
       _hudIcon = icon;
       _hudLabel = label;
+      _hudProgress = progress;
     });
-    _hudTimer = Timer(const Duration(milliseconds: 900), () {
-      if (mounted) setState(() => _hudLabel = null);
+    _hudTimer = Timer(const Duration(milliseconds: 950), () {
+      if (mounted) {
+        setState(() {
+          _hudLabel = null;
+          _hudProgress = null;
+        });
+      }
     });
   }
 
@@ -99,7 +109,11 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
       final next = (_startValue + deltaFraction).clamp(0.05, 1.0);
       try {
         await ScreenBrightness.instance.setApplicationScreenBrightness(next);
-        _showHud(Icons.brightness_6, '${(next * 100).round()}%');
+        _showHud(
+          Icons.brightness_6_rounded,
+          '${(next * 100).round()}%',
+          progress: next,
+        );
       } on Exception {
         // Ignore on unsupported devices.
       }
@@ -107,14 +121,17 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
       final next = (_startValue + deltaFraction * 100).clamp(0.0, 200.0);
       widget.onVolumeChanged(next);
       _showHud(
-        next <= 0 ? Icons.volume_off : Icons.volume_up,
+        next <= 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
         '${next.round()}%',
+        progress: (next / 200.0).clamp(0.0, 1.0),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+
     Widget content = LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
@@ -127,8 +144,9 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
               final next = (widget.volume + step).clamp(0.0, 200.0);
               widget.onVolumeChanged(next);
               _showHud(
-                next <= 0 ? Icons.volume_off : Icons.volume_up,
+                next <= 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
                 '${next.round()}%',
+                progress: (next / 200.0).clamp(0.0, 1.0),
               );
             }
           },
@@ -143,10 +161,10 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
               final dx = details.localPosition.dx;
               if (dx < w * 0.4) {
                 widget.onDoubleTapSkip(-10);
-                _showHud(Icons.replay_10, '-10 s');
+                _showHud(Icons.replay_10_rounded, '-10 s');
               } else if (dx > w * 0.6) {
                 widget.onDoubleTapSkip(10);
-                _showHud(Icons.forward_10, '+10 s');
+                _showHud(Icons.forward_10_rounded, '+10 s');
               } else {
                 widget.onDoubleClickFullscreen();
               }
@@ -176,53 +194,113 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
                   scale: widget.zoomScale,
                   child: widget.child,
                 ),
-                if (_hudLabel != null)
-                  Center(
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 160),
+                  child: _hudLabel == null
+                      ? const SizedBox.shrink()
+                      : Center(
+                          key: ValueKey(_hudLabel),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: BackdropFilter(
+                              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                              child: Container(
+                                width: _hudProgress != null ? 170 : null,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 12,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xC8121522),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: SwColors.borderStrong,
+                                  ),
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (_hudIcon != null) ...[
+                                          Icon(
+                                            _hudIcon,
+                                            color: cs.primary,
+                                            size: 22,
+                                          ),
+                                          const SizedBox(width: 8),
+                                        ],
+                                        Text(
+                                          _hudLabel!,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w700,
+                                            fontFeatures: [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if (_hudProgress != null) ...[
+                                      const SizedBox(height: 8),
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(99),
+                                        child: LinearProgressIndicator(
+                                          value: _hudProgress,
+                                          minHeight: 5,
+                                          backgroundColor: Colors.white12,
+                                          color: cs.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                ),
+                if (_draggingFiles)
+                  Container(
+                    color: Colors.black.withAlpha(165),
+                    alignment: Alignment.center,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
+                        horizontal: 28,
+                        vertical: 22,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.black87,
-                        borderRadius: BorderRadius.circular(10),
+                        color: SwColors.surfaceElevated,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: cs.primary, width: 2),
+                        boxShadow: [
+                          BoxShadow(
+                            color: cs.primary.withAlpha(80),
+                            blurRadius: 28,
+                          ),
+                        ],
                       ),
-                      child: Row(
+                      child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (_hudIcon != null) ...[
-                            Icon(_hudIcon, color: Colors.white, size: 22),
-                            const SizedBox(width: 8),
-                          ],
-                          Text(
-                            _hudLabel!,
-                            style: const TextStyle(
+                          Icon(
+                            Icons.file_upload_outlined,
+                            size: 36,
+                            color: cs.primary,
+                          ),
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Drop video or subtitle file to load',
+                            style: TextStyle(
                               color: Colors.white,
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
-                      ),
-                    ),
-                  ),
-                if (_draggingFiles)
-                  Container(
-                    color: Colors.black54,
-                    alignment: Alignment.center,
-                    child: Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1E1E1E),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: Theme.of(context).colorScheme.primary,
-                          width: 2,
-                        ),
-                      ),
-                      child: const Text(
-                        'Drop video or subtitle file to load',
-                        style: TextStyle(color: Colors.white, fontSize: 16),
                       ),
                     ),
                   ),

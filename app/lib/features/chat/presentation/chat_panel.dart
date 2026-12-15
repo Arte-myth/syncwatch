@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/protocol/protocol_models.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../room/data/user_identity_store.dart';
 
 enum ChatLayoutMode {
@@ -16,7 +18,7 @@ enum ChatLayoutMode {
   floatingFade,
 }
 
-Color parseHexColor(String hex, [Color fallback = const Color(0xFF6C63FF)]) {
+Color parseHexColor(String hex, [Color fallback = const Color(0xFF7C6BFF)]) {
   final cleaned = hex.replaceFirst('#', '');
   if (cleaned.length != 6) return fallback;
   final val = int.tryParse('FF$cleaned', radix: 16);
@@ -89,8 +91,8 @@ class _ChatPanelState extends State<ChatPanel> {
         if (_scrollCtrl.hasClients) {
           _scrollCtrl.animateTo(
             _scrollCtrl.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOut,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
           );
         }
       });
@@ -151,17 +153,19 @@ class _ChatPanelState extends State<ChatPanel> {
       return _buildFloatingFade(context);
     }
 
+    final cs = Theme.of(context).colorScheme;
     final isDocked = widget.layoutMode == ChatLayoutMode.docked;
+
     return Container(
-      width: isDocked ? 320 : double.infinity,
+      width: isDocked ? 330 : double.infinity,
       decoration: BoxDecoration(
-        color: const Color(0xFF141418),
+        color: SwColors.surface,
         border: Border(
           left: isDocked
-              ? const BorderSide(color: Colors.white12)
+              ? const BorderSide(color: SwColors.border)
               : BorderSide.none,
           top: !isDocked
-              ? const BorderSide(color: Colors.white12)
+              ? const BorderSide(color: SwColors.border)
               : BorderSide.none,
         ),
       ),
@@ -169,17 +173,26 @@ class _ChatPanelState extends State<ChatPanel> {
         children: [
           Container(
             height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Colors.white12)),
+              color: Color(0xFF0D0F18),
+              border: Border(bottom: BorderSide(color: SwColors.border)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.chat_bubble_outline, size: 18),
+                Icon(
+                  Icons.forum_outlined,
+                  size: 16,
+                  color: cs.primary,
+                ),
                 const SizedBox(width: 8),
                 const Text(
                   'Room Chat',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13.5,
+                    color: SwColors.textPrimary,
+                  ),
                 ),
                 const Spacer(),
                 if (widget.headerTrailing != null) widget.headerTrailing!,
@@ -187,41 +200,75 @@ class _ChatPanelState extends State<ChatPanel> {
             ),
           ),
           Expanded(child: _buildMessageList()),
-          if (widget.typingNames.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  '${widget.typingNames.join(', ')} typing...',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontStyle: FontStyle.italic,
-                    color: Colors.white60,
+          AnimatedSize(
+            duration: const Duration(milliseconds: 160),
+            child: widget.typingNames.isEmpty
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.more_horiz_rounded,
+                            size: 15,
+                            color: cs.primary,
+                          ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              '${widget.typingNames.join(', ')} typing...',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontStyle: FontStyle.italic,
+                                color: SwColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ),
+          ),
           if (widget.onSendReaction != null)
-            SizedBox(
-              height: 36,
+            Container(
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: SwColors.border)),
+              ),
               child: ListView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
                 children: [
                   for (final emoji in _reactionEmojis)
-                    TextButton(
-                      onPressed: () => widget.onSendReaction!(emoji),
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(36, 36),
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 2,
+                        vertical: 4,
                       ),
-                      child: Text(emoji, style: const TextStyle(fontSize: 16)),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: () => widget.onSendReaction!(emoji),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: SwColors.surfaceElevated,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: SwColors.border),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(emoji, style: const TextStyle(fontSize: 15)),
+                        ),
+                      ),
                     ),
                 ],
               ),
             ),
-          _buildComposer(),
+          _buildComposer(cs),
         ],
       ),
     );
@@ -229,51 +276,138 @@ class _ChatPanelState extends State<ChatPanel> {
 
   Widget _buildMessageList() {
     if (widget.messages.isEmpty) {
-      return const Center(
-        child: Text(
-          'Messages live only for this session.',
-          style: TextStyle(color: Colors.white38, fontSize: 12),
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: SwColors.surfaceElevated,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: SwColors.border),
+                ),
+                child: const Icon(
+                  Icons.chat_bubble_outline_rounded,
+                  size: 22,
+                  color: SwColors.textMuted,
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'No messages yet',
+                style: TextStyle(
+                  color: SwColors.textSecondary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 3),
+              const Text(
+                'Messages live only for this session.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: SwColors.textMuted, fontSize: 11.5),
+              ),
+            ],
+          ),
         ),
       );
     }
 
     return ListView.builder(
       controller: _scrollCtrl,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       itemCount: widget.messages.length,
       itemBuilder: (ctx, i) {
         final m = widget.messages[i];
         if (m.system) {
           return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Text(
-              m.text ?? '',
-              style: const TextStyle(
-                color: Colors.white54,
-                fontSize: 12,
-                fontStyle: FontStyle.italic,
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Center(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white.withAlpha(10),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  m.text ?? '',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: SwColors.textMuted,
+                    fontSize: 11.5,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
               ),
             ),
           );
         }
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: '${m.senderName}: ',
-                  style: TextStyle(
-                    color: parseHexColor(m.senderColor),
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
+
+        final senderColor = parseHexColor(m.senderColor);
+        return TweenAnimationBuilder<double>(
+          key: ValueKey(m.id),
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          builder: (context, t, child) => Opacity(
+            opacity: t,
+            child: Transform.translate(
+              offset: Offset(0, 6 * (1 - t)),
+              child: child,
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3.5),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: SwColors.surfaceElevated.withAlpha(170),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: SwColors.border),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    margin: const EdgeInsets.only(top: 5),
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: senderColor,
+                      shape: BoxShape.circle,
+                    ),
                   ),
-                ),
-                TextSpan(
-                  text: m.text ?? m.reactionEmoji ?? '',
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '${m.senderName}  ',
+                            style: TextStyle(
+                              color: senderColor,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                          TextSpan(
+                            text: m.text ?? m.reactionEmoji ?? '',
+                            style: const TextStyle(
+                              color: SwColors.textPrimary,
+                              fontSize: 13,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -281,11 +415,11 @@ class _ChatPanelState extends State<ChatPanel> {
     );
   }
 
-  Widget _buildComposer() {
+  Widget _buildComposer(ColorScheme cs) {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+        padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
         child: Row(
           children: [
             Expanded(
@@ -294,13 +428,26 @@ class _ChatPanelState extends State<ChatPanel> {
                 maxLength: 500,
                 onChanged: _handleTextChanged,
                 onSubmitted: (_) => _submit(),
-                decoration: const InputDecoration(
+                style: const TextStyle(fontSize: 13),
+                decoration: InputDecoration(
                   hintText: 'Message room...',
                   counterText: '',
                   isDense: true,
-                  border: OutlineInputBorder(),
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: 10,
+                  fillColor: SwColors.inputFill,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(999),
+                    borderSide: const BorderSide(color: SwColors.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(999),
+                    borderSide: const BorderSide(color: SwColors.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(999),
+                    borderSide: BorderSide(color: cs.primary, width: 1.4),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
                     vertical: 10,
                   ),
                 ),
@@ -308,7 +455,12 @@ class _ChatPanelState extends State<ChatPanel> {
             ),
             const SizedBox(width: 6),
             IconButton(
-              icon: const Icon(Icons.send),
+              icon: const Icon(Icons.send, size: 19),
+              style: IconButton.styleFrom(
+                backgroundColor: cs.primary,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(42, 42),
+              ),
               tooltip: 'Send message',
               onPressed: _submit,
             ),
@@ -323,6 +475,7 @@ class _ChatPanelState extends State<ChatPanel> {
       return const SizedBox.shrink();
     }
 
+    final cs = Theme.of(context).colorScheme;
     final alignment = switch (widget.floatingCorner) {
       FloatingChatCorner.topLeft => Alignment.topLeft,
       FloatingChatCorner.topRight => Alignment.topRight,
@@ -330,7 +483,7 @@ class _ChatPanelState extends State<ChatPanel> {
       FloatingChatCorner.bottomRight => Alignment.bottomRight,
     };
 
-    // Keep messages sent within the last 5 s (or last 4 if composer is open)
+    // Keep messages sent within the last 5 s (or last 5 if composer is open)
     final visibleMsgs = widget.messages.where((m) {
       if (_floatingComposerOpen) return true;
       return (_nowMs - m.sentAtMs) <= 5000;
@@ -343,9 +496,9 @@ class _ChatPanelState extends State<ChatPanel> {
     return Align(
       alignment: alignment,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 60, 14, 72),
+        padding: const EdgeInsets.fromLTRB(16, 60, 16, 80),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 300, maxHeight: 220),
+          constraints: const BoxConstraints(maxWidth: 320, maxHeight: 240),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -354,34 +507,45 @@ class _ChatPanelState extends State<ChatPanel> {
                 // Tap-through when idle (composer closed) so video controls stay usable
                 IgnorePointer(
                   ignoring: !_floatingComposerOpen,
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withAlpha(
-                        (widget.floatingOpacity * 255).round().clamp(40, 230),
-                      ),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final m in recentSlice)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 2),
-                            child: Text(
-                              m.system
-                                  ? (m.text ?? '')
-                                  : '${m.senderName}: ${m.text ?? m.reactionEmoji ?? ''}',
-                              style: TextStyle(
-                                color: m.system ? Colors.white70 : Colors.white,
-                                fontSize: 12,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withAlpha(
+                            (widget.floatingOpacity * 255)
+                                .round()
+                                .clamp(40, 230),
                           ),
-                      ],
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: Colors.white12),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (final m in recentSlice)
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 2),
+                                child: Text(
+                                  m.system
+                                      ? (m.text ?? '')
+                                      : '${m.senderName}: ${m.text ?? m.reactionEmoji ?? ''}',
+                                  style: TextStyle(
+                                    color:
+                                        m.system ? Colors.white70 : Colors.white,
+                                    fontSize: 12,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -389,10 +553,11 @@ class _ChatPanelState extends State<ChatPanel> {
                 Container(
                   margin: const EdgeInsets.only(top: 6),
                   decoration: BoxDecoration(
-                    color: Colors.black87,
-                    borderRadius: BorderRadius.circular(8),
+                    color: const Color(0xE011131C),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: SwColors.borderStrong),
                   ),
-                  child: _buildComposer(),
+                  child: _buildComposer(cs),
                 ),
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -400,8 +565,8 @@ class _ChatPanelState extends State<ChatPanel> {
                   IconButton(
                     icon: Icon(
                       _floatingComposerOpen
-                          ? Icons.keyboard_hide
-                          : Icons.chat_bubble_outline,
+                          ? Icons.keyboard_hide_rounded
+                          : Icons.chat_bubble_outline_rounded,
                       size: 18,
                       color: Colors.white70,
                     ),
@@ -413,7 +578,7 @@ class _ChatPanelState extends State<ChatPanel> {
                   if (widget.onToggleFloating != null)
                     IconButton(
                       icon: const Icon(
-                        Icons.visibility_off,
+                        Icons.visibility_off_rounded,
                         size: 18,
                         color: Colors.white70,
                       ),

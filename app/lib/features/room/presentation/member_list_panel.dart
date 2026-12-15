@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/protocol/protocol_models.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../chat/presentation/chat_panel.dart';
 
-/// Displays connected members with speaking indicator, mic state, buffering
+/// Displays connected members with speaking indicator ring, mic state, buffering
 /// badge, Mode B file match status, connection quality, and sync drift in ms.
 class MemberListPanel extends StatelessWidget {
   const MemberListPanel({
@@ -25,120 +26,156 @@ class MemberListPanel extends StatelessWidget {
       return const Center(
         child: Text(
           'Waiting for members...',
-          style: TextStyle(color: Colors.white54),
+          style: TextStyle(color: SwColors.textMuted),
         ),
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+    return ListView.separated(
+      padding: const EdgeInsets.all(10),
       itemCount: members.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 6),
       itemBuilder: (ctx, i) {
         final m = members[i];
         final isMe = m.id == localMemberId;
         final avatarColor = parseHexColor(m.color);
+        final driftColor = m.driftMs.abs() < 80
+            ? SwColors.success
+            : m.driftMs.abs() < 250
+                ? SwColors.warning
+                : SwColors.danger;
 
-        return ListTile(
-          dense: true,
-          leading: Container(
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: m.speaking ? Colors.greenAccent : Colors.transparent,
-                width: 2,
-              ),
-            ),
-            child: CircleAvatar(
-              radius: 14,
-              backgroundColor: avatarColor,
-              child: Text(
-                m.displayName.isNotEmpty
-                    ? m.displayName[0].toUpperCase()
-                    : '?',
-                style: const TextStyle(color: Colors.white, fontSize: 12),
-              ),
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: SwColors.surfaceElevated,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: m.speaking
+                  ? SwColors.success.withAlpha(150)
+                  : SwColors.border,
             ),
           ),
-          title: Row(
+          child: Row(
             children: [
-              Flexible(
-                child: Text(
-                  isMe ? '${m.displayName} (You)' : m.displayName,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: m.speaking ? SwColors.success : Colors.transparent,
+                    width: 2,
+                  ),
                 ),
-              ),
-              if (m.isHost) ...[
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.amber.withAlpha(45),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: const Text(
-                    'HOST',
-                    style: TextStyle(
-                      color: Colors.amberAccent,
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
+                child: CircleAvatar(
+                  radius: 15,
+                  backgroundColor: avatarColor,
+                  child: Text(
+                    m.displayName.isNotEmpty
+                        ? m.displayName[0].toUpperCase()
+                        : '?',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-              ],
-            ],
-          ),
-          subtitle: Wrap(
-            spacing: 8,
-            children: [
-              Text(
-                '${m.driftMs >= 0 ? '+' : ''}${m.driftMs} ms',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: m.driftMs.abs() < 80
-                      ? Colors.greenAccent
-                      : m.driftMs.abs() < 250
-                          ? Colors.amberAccent
-                          : Colors.redAccent,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            isMe ? '${m.displayName} (You)' : m.displayName,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: SwColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        if (m.isHost) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: SwColors.warning.withAlpha(38),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Text(
+                              'HOST',
+                              style: TextStyle(
+                                color: SwColors.warning,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 2,
+                      children: [
+                        Text(
+                          '${m.driftMs >= 0 ? '+' : ''}${m.driftMs} ms',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: driftColor,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        if (m.buffering)
+                          const Text(
+                            'Buffering...',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: SwColors.warning,
+                            ),
+                          ),
+                        if (m.fileStatus != FileMatchStatus.none)
+                          Text(
+                            _fileLabel(m.fileStatus),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: m.fileStatus == FileMatchStatus.matched
+                                  ? SwColors.success
+                                  : SwColors.warning,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              if (m.buffering)
-                const Text(
-                  'Buffering...',
-                  style: TextStyle(fontSize: 11, color: Colors.amberAccent),
-                ),
-              if (m.fileStatus != FileMatchStatus.none)
-                Text(
-                  _fileLabel(m.fileStatus),
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: m.fileStatus == FileMatchStatus.matched
-                        ? Colors.greenAccent
-                        : Colors.orangeAccent,
-                  ),
-                ),
-            ],
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
               Icon(
-                m.muted ? Icons.mic_off : Icons.mic,
+                m.muted ? Icons.mic_off_rounded : Icons.mic_rounded,
                 size: 16,
-                color: m.muted ? Colors.white38 : Colors.greenAccent,
+                color: m.muted ? SwColors.textMuted : SwColors.success,
               ),
               const SizedBox(width: 6),
               Icon(
-                Icons.signal_cellular_alt,
+                Icons.signal_cellular_alt_rounded,
                 size: 15,
                 color: switch (m.connectionQuality) {
-                  ConnectionQuality.good => Colors.greenAccent,
-                  ConnectionQuality.fair => Colors.amberAccent,
-                  ConnectionQuality.poor => Colors.redAccent,
+                  ConnectionQuality.good => SwColors.success,
+                  ConnectionQuality.fair => SwColors.warning,
+                  ConnectionQuality.poor => SwColors.danger,
                 },
               ),
               if (isLocalHost && !isMe && onTransferHost != null)

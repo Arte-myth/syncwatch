@@ -9,17 +9,15 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../core/player/player_controller.dart';
 import '../../../core/player/player_ui_state.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/sw_widgets.dart';
 import 'gesture_layer.dart';
 import 'player_controls_overlay.dart';
 import 'player_sheets.dart';
 
 /// Reusable custom video player surface combining libmpv video output,
 /// gesture/drag-drop handling, auto-hiding controls, buffering/error states,
-/// and modal sheets for tracks, subtitle styling, and media info.
-///
-/// Designed to work both standalone (M1) and inside a room layout (M2/M3+),
-/// where [onSyncPlayPause], [onSyncSeek], and [onSyncRate] hook into the
-/// sync engine.
+/// empty state guidance, and modal sheets for tracks, subtitle styling, and media info.
 class SyncWatchVideoSurface extends StatefulWidget {
   const SyncWatchVideoSurface({
     super.key,
@@ -41,6 +39,7 @@ class SyncWatchVideoSurface extends StatefulWidget {
     this.unreadChatCount = 0,
     this.errorMessage,
     this.bannerWidget,
+    this.emptyStateWidget,
     this.floatingOverlayWidget,
   });
 
@@ -62,6 +61,7 @@ class SyncWatchVideoSurface extends StatefulWidget {
   final int unreadChatCount;
   final String? errorMessage;
   final Widget? bannerWidget;
+  final Widget? emptyStateWidget;
   final Widget? floatingOverlayWidget;
 
   @override
@@ -73,6 +73,7 @@ class SyncWatchVideoSurfaceState extends State<SyncWatchVideoSurface> {
   Timer? _hideTimer;
   List<ChapterEntry> _chapters = const [];
   String? _mpvError;
+  bool _externalErrorDismissed = false;
   StreamSubscription<String>? _errSub;
 
   @override
@@ -84,6 +85,14 @@ class SyncWatchVideoSurfaceState extends State<SyncWatchVideoSurface> {
         setState(() => _mpvError = err);
       }
     });
+  }
+
+  @override
+  void didUpdateWidget(SyncWatchVideoSurface oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.errorMessage != oldWidget.errorMessage) {
+      _externalErrorDismissed = false;
+    }
   }
 
   @override
@@ -211,7 +220,8 @@ class SyncWatchVideoSurfaceState extends State<SyncWatchVideoSurface> {
     try {
       final dir = await getTemporaryDirectory();
       final ts = DateTime.now().millisecondsSinceEpoch;
-      final file = File('${dir.path}${Platform.pathSeparator}syncwatch_$ts.png');
+      final file =
+          File('${dir.path}${Platform.pathSeparator}syncwatch_$ts.png');
       await file.writeAsBytes(bytes);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -252,7 +262,10 @@ class SyncWatchVideoSurfaceState extends State<SyncWatchVideoSurface> {
 
   @override
   Widget build(BuildContext context) {
-    final displayedError = widget.errorMessage ?? _mpvError;
+    final externalErr =
+        _externalErrorDismissed ? null : widget.errorMessage;
+    final displayedError = externalErr ?? _mpvError;
+    final cs = Theme.of(context).colorScheme;
 
     return MouseRegion(
       onHover: (_) => showControlsAndRestartTimer(),
@@ -296,14 +309,54 @@ class SyncWatchVideoSurfaceState extends State<SyncWatchVideoSurface> {
               },
             ),
 
-            // ── Buffering spinner ─────────────────────────────────────────
+            // ── Optional Empty Stage Guidance ─────────────────────────────
+            if (widget.emptyStateWidget != null)
+              StreamBuilder<Duration>(
+                stream: widget.controller.durationStream,
+                initialData: widget.controller.duration,
+                builder: (context, durSnap) {
+                  final dur = durSnap.data ?? Duration.zero;
+                  if (dur > Duration.zero) return const SizedBox.shrink();
+                  return widget.emptyStateWidget!;
+                },
+              ),
+
+            // ── Buffering pill ────────────────────────────────────────────
             StreamBuilder<bool>(
               stream: widget.controller.bufferingStream,
               initialData: widget.controller.buffering,
               builder: (context, snap) {
                 if (snap.data != true) return const SizedBox.shrink();
-                return const Center(
-                  child: CircularProgressIndicator(),
+                return Center(
+                  child: SwGlassPill(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    borderColor: cs.primary.withAlpha(110),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            color: cs.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        const Text(
+                          'Buffering...',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 );
               },
             ),
@@ -436,7 +489,7 @@ class SyncWatchVideoSurfaceState extends State<SyncWatchVideoSurface> {
                 child: widget.bannerWidget!,
               ),
 
-            // ── Error banner (positioned clear of center play/pause) ─────
+            // ── Error banner (clear of center play/pause controls) ────────
             if (displayedError != null)
               Positioned(
                 top: 56,
@@ -444,12 +497,18 @@ class SyncWatchVideoSurfaceState extends State<SyncWatchVideoSurface> {
                 right: 16,
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 520),
+                    constraints: const BoxConstraints(maxWidth: 540),
                     child: Material(
-                      color: Colors.red.shade900.withAlpha(235),
-                      borderRadius: BorderRadius.circular(10),
-                      elevation: 4,
-                      child: Padding(
+                      color: const Color(0xEB3B1019),
+                      borderRadius: BorderRadius.circular(14),
+                      elevation: 6,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: SwColors.danger.withAlpha(140),
+                          ),
+                        ),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 14,
                           vertical: 10,
@@ -458,21 +517,26 @@ class SyncWatchVideoSurfaceState extends State<SyncWatchVideoSurface> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(
-                              Icons.error_outline,
-                              color: Colors.white,
-                              size: 18,
+                              Icons.error_outline_rounded,
+                              color: SwColors.danger,
+                              size: 20,
                             ),
                             const SizedBox(width: 10),
                             Flexible(
                               child: Text(
                                 displayedError,
-                                style: const TextStyle(color: Colors.white),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 8),
                             TextButton(
-                              onPressed: () =>
-                                  setState(() => _mpvError = null),
+                              onPressed: () => setState(() {
+                                _mpvError = null;
+                                _externalErrorDismissed = true;
+                              }),
                               style: TextButton.styleFrom(
                                 foregroundColor: Colors.white,
                               ),
@@ -486,7 +550,7 @@ class SyncWatchVideoSurfaceState extends State<SyncWatchVideoSurface> {
                 ),
               ),
 
-            // ── Optional fullscreen floating chat overlay (M2) ───────────
+            // ── Optional fullscreen floating chat & reaction overlay ──────
             if (widget.floatingOverlayWidget != null)
               widget.floatingOverlayWidget!,
           ],

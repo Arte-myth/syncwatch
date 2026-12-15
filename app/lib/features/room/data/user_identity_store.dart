@@ -3,8 +3,10 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/theme/app_theme.dart';
+
 /// Stores local-only user preferences (display name, avatar color, server URL,
-/// manual A/V sync offset, and opt-in notices). No accounts exist in v1.
+/// manual A/V sync offset, theme preset, and opt-in notices). No accounts exist in v1.
 @immutable
 class UserSettings {
   const UserSettings({
@@ -20,6 +22,7 @@ class UserSettings {
     this.ytDlpNoticeAccepted = false,
     this.floatingChatOpacity = 0.72,
     this.floatingChatCorner = FloatingChatCorner.bottomLeft,
+    this.themePreset = AppThemePreset.violet,
   });
 
   final String displayName;
@@ -34,6 +37,7 @@ class UserSettings {
   final bool ytDlpNoticeAccepted;
   final double floatingChatOpacity;
   final FloatingChatCorner floatingChatCorner;
+  final AppThemePreset themePreset;
 
   UserSettings copyWith({
     String? displayName,
@@ -48,6 +52,7 @@ class UserSettings {
     bool? ytDlpNoticeAccepted,
     double? floatingChatOpacity,
     FloatingChatCorner? floatingChatCorner,
+    AppThemePreset? themePreset,
   }) {
     return UserSettings(
       displayName: displayName ?? this.displayName,
@@ -62,6 +67,7 @@ class UserSettings {
       ytDlpNoticeAccepted: ytDlpNoticeAccepted ?? this.ytDlpNoticeAccepted,
       floatingChatOpacity: floatingChatOpacity ?? this.floatingChatOpacity,
       floatingChatCorner: floatingChatCorner ?? this.floatingChatCorner,
+      themePreset: themePreset ?? this.themePreset,
     );
   }
 }
@@ -88,28 +94,33 @@ class UserIdentityStore {
   static const _kYtDlpNotice = 'sw_ytdlp_notice';
   static const _kFloatOpacity = 'sw_float_opacity';
   static const _kFloatCorner = 'sw_float_corner';
+  static const _kThemePreset = 'sw_theme_preset';
 
-  static const _palette = [
-    '#6C63FF',
-    '#E91E63',
-    '#00BCD4',
-    '#FF9800',
-    '#4CAF50',
-    '#9C27B0',
-    '#03A9F4',
-    '#FF5722',
+  static const avatarPalette = [
+    '#7C6BFF',
+    '#FF4D6D',
+    '#00D2FF',
+    '#FFB347',
+    '#2CE5B5',
+    '#B56BFF',
+    '#38BDF8',
+    '#FF6B4A',
   ];
 
   static Future<UserSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
     var color = prefs.getString(_kColor);
     if (color == null || color.isEmpty) {
-      color = _palette[Random().nextInt(_palette.length)];
+      color = avatarPalette[Random().nextInt(avatarPalette.length)];
       await prefs.setString(_kColor, color);
     }
 
     final cornerIdx = (prefs.getInt(_kFloatCorner) ?? 2)
         .clamp(0, FloatingChatCorner.values.length - 1);
+    final presetIdx = (prefs.getInt(_kThemePreset) ?? 0)
+        .clamp(0, AppThemePreset.values.length - 1);
+    final preset = AppThemePreset.values[presetIdx];
+    AppTheme.themeNotifier.value = preset;
 
     return UserSettings(
       displayName: prefs.getString(_kName) ?? 'Viewer',
@@ -124,10 +135,12 @@ class UserIdentityStore {
       ytDlpNoticeAccepted: prefs.getBool(_kYtDlpNotice) ?? false,
       floatingChatOpacity: prefs.getDouble(_kFloatOpacity) ?? 0.72,
       floatingChatCorner: FloatingChatCorner.values[cornerIdx],
+      themePreset: preset,
     );
   }
 
   static Future<void> save(UserSettings s) async {
+    AppTheme.themeNotifier.value = s.themePreset;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kName, s.displayName);
     await prefs.setString(_kColor, s.avatarColor);
@@ -141,5 +154,6 @@ class UserIdentityStore {
     await prefs.setBool(_kYtDlpNotice, s.ytDlpNoticeAccepted);
     await prefs.setDouble(_kFloatOpacity, s.floatingChatOpacity);
     await prefs.setInt(_kFloatCorner, s.floatingChatCorner.index);
+    await prefs.setInt(_kThemePreset, s.themePreset.index);
   }
 }

@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/player/player_ui_state.dart';
+import '../../../core/theme/app_theme.dart';
 import 'player_seek_bar.dart';
 
 /// Custom player controls overlay distinguishing **synced** controls (Play/Pause,
@@ -98,118 +100,174 @@ class PlayerControlsOverlay extends StatelessWidget {
       ignoring: !visible,
       child: AnimatedOpacity(
         opacity: visible ? 1.0 : 0.0,
-        duration: const Duration(milliseconds: 180),
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
         child: DecoratedBox(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Color(0xCC000000),
+                Color(0xD805060A),
                 Color(0x00000000),
                 Color(0x00000000),
-                Color(0xDD000000),
+                Color(0xE805060A),
               ],
-              stops: [0.0, 0.25, 0.65, 1.0],
+              stops: [0.0, 0.28, 0.60, 1.0],
             ),
           ),
           child: SafeArea(
             child: Column(
               children: [
-                // ── Top bar (local utility actions + title) ──────────────────
-                _TopBar(
-                  title: title,
-                  uiState: uiState,
-                  onOpenFile: onOpenFile,
-                  onOpenMediaInfo: onOpenMediaInfo,
-                  onEnterPip: onEnterPip,
-                  onToggleChat: onToggleChat,
-                  onResetZoom: onResetZoom,
-                  unreadChatCount: unreadChatCount,
-                  onInteraction: onUserInteraction,
+                // ── Top bar ─────────────────────────────────────────────────
+                AnimatedSlide(
+                  offset: visible ? Offset.zero : const Offset(0, -0.15),
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  child: _TopBar(
+                    title: title,
+                    uiState: uiState,
+                    onOpenFile: onOpenFile,
+                    onOpenMediaInfo: onOpenMediaInfo,
+                    onEnterPip: onEnterPip,
+                    onToggleChat: onToggleChat,
+                    onResetZoom: onResetZoom,
+                    unreadChatCount: unreadChatCount,
+                    onInteraction: onUserInteraction,
+                  ),
                 ),
                 const Spacer(),
-                // ── Center transport row (synced controls highlighted) ───────
+                // ── Center transport row ────────────────────────────────────
                 if (!buffering)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  AnimatedScale(
+                    scale: visible ? 1.0 : 0.92,
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            _SyncedActionButton(
+                              icon: Icons.replay_10_rounded,
+                              tooltip: 'Skip -10 s (synced)',
+                              enabled: canControlPlayback,
+                              accent: primary,
+                              onPressed: () {
+                                onUserInteraction();
+                                onSkipSeconds(-10);
+                              },
+                            ),
+                            const SizedBox(width: 22),
+                            _PrimaryPlayButton(
+                              playing: playing,
+                              enabled: canControlPlayback,
+                              accent: primary,
+                              tooltip:
+                                  playing ? 'Pause (synced)' : 'Play (synced)',
+                              onPressed: () {
+                                onUserInteraction();
+                                onPlayPause();
+                              },
+                            ),
+                            const SizedBox(width: 22),
+                            _SyncedActionButton(
+                              icon: Icons.forward_10_rounded,
+                              tooltip: 'Skip +10 s (synced)',
+                              enabled: canControlPlayback,
+                              accent: primary,
+                              onPressed: () {
+                                onUserInteraction();
+                                onSkipSeconds(10);
+                              },
+                            ),
+                          ],
+                        ),
+                        if (!canControlPlayback) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withAlpha(150),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: SwColors.borderStrong),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.shield_outlined,
+                                  size: 13,
+                                  color: SwColors.warning,
+                                ),
+                                SizedBox(width: 6),
+                                Text(
+                                  'Host-only playback controls',
+                                  style: TextStyle(
+                                    color: SwColors.textSecondary,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                const Spacer(),
+                // ── Bottom seek bar + control rows ──────────────────────────
+                AnimatedSlide(
+                  offset: visible ? Offset.zero : const Offset(0, 0.12),
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      _SyncedActionButton(
-                        icon: Icons.replay_10,
-                        tooltip: 'Skip -10 s (synced)',
-                        enabled: canControlPlayback,
-                        accent: primary,
-                        onPressed: () {
-                          onUserInteraction();
-                          onSkipSeconds(-10);
-                        },
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        child: PlayerSeekBar(
+                          position: position,
+                          duration: duration,
+                          buffered: buffered,
+                          chapters: chapters,
+                          isSynced: isRoomMode,
+                          onScrubStart: onUserInteraction,
+                          onScrubUpdate: (_) => onUserInteraction(),
+                          onSeek: (target) {
+                            if (!canControlPlayback) return;
+                            onUserInteraction();
+                            onSeek(target);
+                          },
+                        ),
                       ),
-                      const SizedBox(width: 24),
-                      _SyncedActionButton(
-                        icon: playing
-                            ? Icons.pause_circle_filled
-                            : Icons.play_circle_filled,
-                        iconSize: 56,
-                        tooltip: playing ? 'Pause (synced)' : 'Play (synced)',
-                        enabled: canControlPlayback,
-                        accent: primary,
-                        onPressed: () {
-                          onUserInteraction();
-                          onPlayPause();
-                        },
-                      ),
-                      const SizedBox(width: 24),
-                      _SyncedActionButton(
-                        icon: Icons.forward_10,
-                        tooltip: 'Skip +10 s (synced)',
-                        enabled: canControlPlayback,
-                        accent: primary,
-                        onPressed: () {
-                          onUserInteraction();
-                          onSkipSeconds(10);
-                        },
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+                        child: _BottomControlsRow(
+                          playing: playing,
+                          rate: rate,
+                          volume: volume,
+                          uiState: uiState,
+                          canControlPlayback: canControlPlayback,
+                          primary: primary,
+                          onUserInteraction: onUserInteraction,
+                          onPlayPause: onPlayPause,
+                          onRateChanged: onRateChanged,
+                          onVolumeChanged: onVolumeChanged,
+                          onToggleMute: onToggleMute,
+                          onCycleAspect: onCycleAspect,
+                          onToggleLoop: onToggleLoop,
+                          onScreenshot: onScreenshot,
+                          onOpenTracks: onOpenTracks,
+                          onOpenSubStyle: onOpenSubStyle,
+                          onToggleFullscreen: onToggleFullscreen,
+                        ),
                       ),
                     ],
-                  ),
-                const Spacer(),
-                // ── Bottom seek bar + control rows ───────────────────────────
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: PlayerSeekBar(
-                    position: position,
-                    duration: duration,
-                    buffered: buffered,
-                    chapters: chapters,
-                    isSynced: isRoomMode,
-                    onScrubStart: onUserInteraction,
-                    onScrubUpdate: (_) => onUserInteraction(),
-                    onSeek: (target) {
-                      if (!canControlPlayback) return;
-                      onUserInteraction();
-                      onSeek(target);
-                    },
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
-                  child: _BottomControlsRow(
-                    playing: playing,
-                    rate: rate,
-                    volume: volume,
-                    uiState: uiState,
-                    canControlPlayback: canControlPlayback,
-                    primary: primary,
-                    onUserInteraction: onUserInteraction,
-                    onPlayPause: onPlayPause,
-                    onRateChanged: onRateChanged,
-                    onVolumeChanged: onVolumeChanged,
-                    onToggleMute: onToggleMute,
-                    onCycleAspect: onCycleAspect,
-                    onToggleLoop: onToggleLoop,
-                    onScreenshot: onScreenshot,
-                    onOpenTracks: onOpenTracks,
-                    onOpenSubStyle: onOpenSubStyle,
-                    onToggleFullscreen: onToggleFullscreen,
                   ),
                 ),
               ],
@@ -247,12 +305,12 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Row(
         children: [
           if (onOpenFile != null)
             IconButton(
-              icon: const Icon(Icons.folder_open, color: Colors.white),
+              icon: const Icon(Icons.folder_open_rounded, color: Colors.white),
               tooltip: 'Open local file (local)',
               onPressed: () {
                 onInteraction();
@@ -268,24 +326,33 @@ class _TopBar extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 15,
+                  fontSize: 14.5,
                   fontWeight: FontWeight.w600,
+                  shadows: [
+                    Shadow(color: Colors.black87, blurRadius: 8),
+                  ],
                 ),
               ),
             ),
           ),
           if (uiState.zoomScale > 1.01 && onResetZoom != null)
-            TextButton.icon(
-              onPressed: () {
-                onInteraction();
-                onResetZoom!();
-              },
-              icon: const Icon(Icons.zoom_out_map, size: 18),
-              label: Text('${uiState.zoomScale.toStringAsFixed(1)}x'),
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: ActionChip(
+                avatar: const Icon(Icons.zoom_out_map, size: 15),
+                label: Text('${uiState.zoomScale.toStringAsFixed(1)}x'),
+                onPressed: () {
+                  onInteraction();
+                  onResetZoom!();
+                },
+              ),
             ),
           if (Platform.isAndroid && onEnterPip != null)
             IconButton(
-              icon: const Icon(Icons.picture_in_picture_alt, color: Colors.white),
+              icon: const Icon(
+                Icons.picture_in_picture_alt_rounded,
+                color: Colors.white,
+              ),
               tooltip: 'Picture-in-Picture (local)',
               onPressed: () {
                 onInteraction();
@@ -297,7 +364,10 @@ class _TopBar extends StatelessWidget {
               icon: Badge(
                 isLabelVisible: unreadChatCount > 0,
                 label: Text('$unreadChatCount'),
-                child: const Icon(Icons.chat_bubble_outline, color: Colors.white),
+                child: const Icon(
+                  Icons.chat_bubble_outline_rounded,
+                  color: Colors.white,
+                ),
               ),
               tooltip: 'Toggle chat (C)',
               onPressed: () {
@@ -306,7 +376,7 @@ class _TopBar extends StatelessWidget {
               },
             ),
           IconButton(
-            icon: const Icon(Icons.info_outline, color: Colors.white),
+            icon: const Icon(Icons.info_outline_rounded, color: Colors.white),
             tooltip: 'Media info & chapters (local)',
             onPressed: () {
               onInteraction();
@@ -367,8 +437,9 @@ class _BottomControlsRow extends StatelessWidget {
         // Synced Play/Pause
         IconButton(
           icon: Icon(
-            playing ? Icons.pause : Icons.play_arrow,
+            playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
             color: canControlPlayback ? primary : Colors.white38,
+            size: 26,
           ),
           tooltip: playing ? 'Pause (Space, synced)' : 'Play (Space, synced)',
           onPressed: canControlPlayback
@@ -382,10 +453,10 @@ class _BottomControlsRow extends StatelessWidget {
         IconButton(
           icon: Icon(
             uiState.muted || volume <= 0
-                ? Icons.volume_off
+                ? Icons.volume_off_rounded
                 : volume > 100
-                    ? Icons.volume_up
-                    : Icons.volume_down,
+                    ? Icons.volume_up_rounded
+                    : Icons.volume_down_rounded,
             color: Colors.white,
           ),
           tooltip: 'Mute (M, local)',
@@ -394,28 +465,45 @@ class _BottomControlsRow extends StatelessWidget {
             onToggleMute();
           },
         ),
-        if (isWide)
+        if (isWide) ...[
           SizedBox(
-            width: 110,
+            width: 108,
             child: Slider(
               value: (uiState.muted ? 0.0 : volume).clamp(0.0, 200.0),
               min: 0,
               max: 200,
               divisions: 40,
               label: '${(uiState.muted ? 0 : volume).round()}%',
-              activeColor: volume > 100 ? Colors.amberAccent : Colors.white,
+              activeColor: volume > 100 ? SwColors.warning : Colors.white,
               onChanged: (v) {
                 onUserInteraction();
                 onVolumeChanged(v);
               },
             ),
           ),
+          if (!uiState.muted && volume > 102)
+            Container(
+              margin: const EdgeInsets.only(left: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: SwColors.warning.withAlpha(38),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                '${volume.round()}%',
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  color: SwColors.warning,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+        ],
         const Spacer(),
-        // Synced Speed selector
+        // Synced Speed selector pill
         PopupMenuButton<double>(
           tooltip: 'Playback speed (synced)',
           enabled: canControlPlayback,
-          color: const Color(0xFF1E1E1E),
           onSelected: (r) {
             onUserInteraction();
             onRateChanged(r);
@@ -437,15 +525,24 @@ class _BottomControlsRow extends StatelessWidget {
               )
               .toList(),
           child: Container(
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 40),
             alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: Colors.white.withAlpha(18),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: canControlPlayback
+                    ? primary.withAlpha(110)
+                    : Colors.white12,
+              ),
+            ),
             child: Text(
               '${rate.toStringAsFixed(rate == rate.roundToDouble() ? 0 : 2)}x',
               style: TextStyle(
-                color: canControlPlayback ? primary : Colors.white38,
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
+                color: canControlPlayback ? Colors.white : Colors.white38,
+                fontWeight: FontWeight.w700,
+                fontSize: 12.5,
               ),
             ),
           ),
@@ -461,7 +558,7 @@ class _BottomControlsRow extends StatelessWidget {
         ),
         // Local-only Subtitle style & A/V delay
         IconButton(
-          icon: const Icon(Icons.tune, color: Colors.white),
+          icon: const Icon(Icons.tune_rounded, color: Colors.white),
           tooltip: 'Subtitle style & A/V delay (local)',
           onPressed: () {
             onUserInteraction();
@@ -475,19 +572,19 @@ class _BottomControlsRow extends StatelessWidget {
             onCycleAspect();
           },
           style: TextButton.styleFrom(
-            minimumSize: const Size(48, 48),
+            minimumSize: const Size(48, 44),
             foregroundColor: Colors.white,
           ),
           child: Text(
             uiState.aspectMode.label,
-            style: const TextStyle(fontSize: 12),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
           ),
         ),
         if (isWide) ...[
           IconButton(
             icon: Icon(
-              uiState.isLooping ? Icons.repeat_one : Icons.repeat,
-              color: uiState.isLooping ? Colors.amberAccent : Colors.white70,
+              uiState.isLooping ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+              color: uiState.isLooping ? SwColors.warning : Colors.white70,
             ),
             tooltip: 'Loop (local)',
             onPressed: () {
@@ -507,7 +604,9 @@ class _BottomControlsRow extends StatelessWidget {
         // Local-only Fullscreen
         IconButton(
           icon: Icon(
-            uiState.isFullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
+            uiState.isFullscreen
+                ? Icons.fullscreen_exit_rounded
+                : Icons.fullscreen_rounded,
             color: Colors.white,
           ),
           tooltip: 'Fullscreen (F, local)',
@@ -521,6 +620,69 @@ class _BottomControlsRow extends StatelessWidget {
   }
 }
 
+class _PrimaryPlayButton extends StatelessWidget {
+  const _PrimaryPlayButton({
+    required this.playing,
+    required this.enabled,
+    required this.accent,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final bool playing;
+  final bool enabled;
+  final Color accent;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: enabled ? onPressed : null,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 68,
+            height: 68,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: enabled ? accent.withAlpha(220) : Colors.white12,
+              border: Border.all(
+                color: Colors.white.withAlpha(enabled ? 90 : 30),
+                width: 1.5,
+              ),
+              boxShadow: enabled
+                  ? [
+                      BoxShadow(
+                        color: accent.withAlpha(110),
+                        blurRadius: 24,
+                        spreadRadius: 2,
+                      ),
+                    ]
+                  : null,
+            ),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 160),
+              transitionBuilder: (child, anim) =>
+                  ScaleTransition(scale: anim, child: child),
+              child: Icon(
+                playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                key: ValueKey(playing),
+                size: 38,
+                color: enabled ? Colors.white : Colors.white38,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _SyncedActionButton extends StatelessWidget {
   const _SyncedActionButton({
     required this.icon,
@@ -528,7 +690,6 @@ class _SyncedActionButton extends StatelessWidget {
     required this.enabled,
     required this.accent,
     required this.onPressed,
-    this.iconSize = 34,
   });
 
   final IconData icon;
@@ -536,23 +697,27 @@ class _SyncedActionButton extends StatelessWidget {
   final bool enabled;
   final Color accent;
   final VoidCallback onPressed;
-  final double iconSize;
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      icon: Icon(icon),
-      iconSize: iconSize,
-      color: enabled ? Colors.white : Colors.white38,
-      style: IconButton.styleFrom(
-        minimumSize: const Size(52, 52),
-        backgroundColor: Colors.black45,
-        side: BorderSide(
-          color: enabled ? accent.withAlpha(160) : Colors.white24,
+    return ClipOval(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: IconButton(
+          icon: Icon(icon),
+          iconSize: 28,
+          color: enabled ? Colors.white : Colors.white38,
+          style: IconButton.styleFrom(
+            minimumSize: const Size(52, 52),
+            backgroundColor: Colors.black.withAlpha(125),
+            side: BorderSide(
+              color: enabled ? Colors.white24 : Colors.white12,
+            ),
+          ),
+          tooltip: tooltip,
+          onPressed: enabled ? onPressed : null,
         ),
       ),
-      tooltip: tooltip,
-      onPressed: enabled ? onPressed : null,
     );
   }
 }

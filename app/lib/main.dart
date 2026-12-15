@@ -34,11 +34,17 @@ class SyncWatchApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
 
-    return MaterialApp.router(
-      title: 'SyncWatch',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark(),
-      routerConfig: router,
+    return ValueListenableBuilder<AppThemePreset>(
+      valueListenable: AppTheme.themeNotifier,
+      builder: (context, preset, _) {
+        return MaterialApp.router(
+          title: 'SyncWatch',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.dark(preset),
+          themeAnimationDuration: const Duration(milliseconds: 300),
+          routerConfig: router,
+        );
+      },
     );
   }
 }
