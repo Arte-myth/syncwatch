@@ -959,9 +959,8 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
   Future<void> _openRoomSettings() async {
     final cur = _settings ?? await UserIdentityStore.load();
     if (!mounted) return;
-    await showModalBottomSheet<void>(
+    await showDialog<void>(
       context: context,
-      isScrollControlled: true,
       builder: (ctx) => SettingsSheet(
         initialSettings: cur,
         isInRoom: true,
@@ -1307,64 +1306,209 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
     if (_playbackState.sourceId != null || _activeYouTubeSource != null) {
       return const SizedBox.shrink();
     }
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: SwSurfaceCard(
-          padding: const EdgeInsets.all(22),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 380),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: cs.primary.withAlpha(30),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    _canControl
-                        ? Icons.smart_display_outlined
-                        : Icons.hourglass_top_rounded,
-                    size: 32,
-                    color: cs.primary,
-                  ),
+    return Container(
+      color: SwColors.canvas,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: !_canControl
+            ? SwSurfaceCard(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.hourglass_top_rounded,
+                      size: 32,
+                      color: cs.primary,
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Waiting for Host',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: SwColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'The host hasn\'t selected a video yet.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: SwColors.textSecondary,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  _canControl
-                      ? 'Ready to Watch Together'
-                      : 'Waiting for Host',
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Pick Something to Watch',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: SwColors.textPrimary,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  _canControl
-                      ? 'Pick a video file to stream, match local files, or paste a link.'
-                      : 'The host hasn\'t started a video yet. Grab some popcorn!',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: SwColors.textSecondary,
-                    fontSize: 13,
-                    height: 1.35,
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Choose how everyone in the room receives the video.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: SwColors.textSecondary,
+                    ),
                   ),
-                ),
-                if (_canControl) ...[
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: _openSourcePickerSheet,
-                    icon: const Icon(Icons.video_library_outlined),
-                    label: const Text('Choose Video Source'),
+                  const SizedBox(height: 18),
+                  SwSurfaceCard(
+                    padding: const EdgeInsets.all(14),
+                    onTap: _hostStreamLocalFile,
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: cs.primary.withAlpha(28),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(Icons.bolt_rounded, color: cs.primary),
+                        ),
+                        const SizedBox(width: 14),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Stream My File (P2P)',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                  color: SwColors.textPrimary,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Only you need the file. Streams directly to friends.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: SwColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: SwColors.textMuted,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SwSurfaceCard(
+                    padding: const EdgeInsets.all(14),
+                    onTap: _hostPickLocalFile,
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: SwColors.success.withAlpha(28),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.folder_copy_outlined,
+                            color: SwColors.success,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Everyone Has the File',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                  color: SwColors.textPrimary,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Zero streaming data — sync everyone\'s local file.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: SwColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: SwColors.textMuted,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SwSurfaceCard(
+                    padding: const EdgeInsets.all(14),
+                    onTap: _openUrlDialog,
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withAlpha(18),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.link_rounded,
+                            color: SwColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Watch Link or YouTube',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                  color: SwColors.textPrimary,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Paste a YouTube link or direct .mp4 / .m3u8 URL.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: SwColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: SwColors.textMuted,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
-              ],
-            ),
-          ),
-        ),
+              ),
       ),
     );
   }
@@ -1372,21 +1516,21 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
   Widget? _buildBanner() {
     if (_phase == RoomConnectionPhase.reconnecting) {
       return const _BannerCard(
-        color: Color(0xEB5B3606),
+        color: Color(0xEB3B2606),
         icon: Icons.wifi_off_rounded,
         text: 'Connection lost — reconnecting...',
       );
     }
     if (_playbackState.systemPausedByMember != null) {
       return _BannerCard(
-        color: const Color(0xEB1D264B),
+        color: SwColors.surfaceHighest,
         icon: Icons.hourglass_bottom_rounded,
         text: 'Waiting for ${_playbackState.systemPausedByMember} to buffer...',
       );
     }
     if (_needsLocalCopySelection) {
       return _BannerCard(
-        color: const Color(0xEB181B2C),
+        color: SwColors.surfaceElevated,
         icon: Icons.folder_open_rounded,
         text:
             'Select your copy of "${_playbackState.sourceMeta['fileName'] ?? 'video'}"',
@@ -1660,11 +1804,11 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
                     if (_canControl)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: FilledButton.tonalIcon(
+                        child: OutlinedButton.icon(
                           onPressed: _openSourcePickerSheet,
                           icon: const Icon(
                             Icons.video_library_outlined,
-                            size: 18,
+                            size: 17,
                           ),
                           label: Text(width >= 560 ? 'Choose Video' : 'Video'),
                         ),
@@ -1744,13 +1888,13 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
   Widget _buildSidebar(ChatLayoutMode chatLayout) {
     final cs = Theme.of(context).colorScheme;
     final tabBar = Container(
-      color: const Color(0xFF0E1019),
+      color: SwColors.bar,
       padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
       child: Container(
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
           color: SwColors.canvas,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(color: SwColors.border),
         ),
         child: Row(
@@ -1817,7 +1961,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
                         ? 'P2P: Direct'
                         : 'P2P: Connecting...';
                 return Container(
-                  color: const Color(0xFF131929),
+                  color: SwColors.surfaceElevated,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   child: Row(
@@ -1891,13 +2035,13 @@ class _SidebarTabButton extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(vertical: 7),
         decoration: BoxDecoration(
-          color: selected ? accent.withAlpha(42) : Colors.transparent,
-          borderRadius: BorderRadius.circular(9),
+          color: selected ? SwColors.surfaceHighest : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: selected ? accent.withAlpha(110) : Colors.transparent,
+            color: selected ? SwColors.borderStrong : Colors.transparent,
           ),
         ),
         alignment: Alignment.center,
@@ -1905,8 +2049,8 @@ class _SidebarTabButton extends StatelessWidget {
           label,
           style: TextStyle(
             fontSize: 12.5,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? Colors.white : SwColors.textSecondary,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected ? accent : SwColors.textSecondary,
           ),
         ),
       ),

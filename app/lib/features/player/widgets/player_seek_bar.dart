@@ -12,8 +12,8 @@ String formatMediaDuration(Duration d) {
   return hours > 0 ? '$hours:$mins:$secs' : '$mins:$secs';
 }
 
-/// Custom seek bar rendering buffered range, glowing gradient played range,
-/// chapter ticks, hover preview, and a floating time pill positioned over the thumb.
+/// Sleek cinema seek bar with hover timestamp preview, chapter markers,
+/// buffered track, and neutral dark tooltip pill.
 class PlayerSeekBar extends StatefulWidget {
   const PlayerSeekBar({
     super.key,
@@ -74,10 +74,8 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final accent = widget.isSynced ? colorScheme.primary : Colors.white;
-    final secondary =
-        widget.isSynced ? colorScheme.secondary : Colors.white70;
+    final cs = Theme.of(context).colorScheme;
+    final accent = widget.isSynced ? cs.primary : Colors.white;
     final displayPos = _dragFraction != null
         ? _fractionToDuration(_dragFraction!)
         : widget.position;
@@ -87,7 +85,7 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          height: 38,
+          height: 30,
           child: LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth;
@@ -103,7 +101,7 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                   if (activeHover)
                     Positioned(
                       left: tooltipX,
-                      top: -26,
+                      top: -28,
                       child: IgnorePointer(
                         child: Container(
                           width: 68,
@@ -113,15 +111,9 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xEC121521),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: accent.withAlpha(180)),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Colors.black54,
-                                blurRadius: 8,
-                              ),
-                            ],
+                            color: SwColors.surfaceElevated,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: SwColors.borderStrong),
                           ),
                           child: Text(
                             formatMediaDuration(
@@ -172,13 +164,12 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                         widget.onSeek(_fractionToDuration(f));
                       },
                       child: CustomPaint(
-                        size: Size(width, 38),
+                        size: Size(width, 30),
                         painter: _SeekBarPainter(
                           playedFraction: _effectiveFraction,
                           bufferedFraction: _bufferedFraction,
                           hoverFraction: _hoverFraction,
                           accentColor: accent,
-                          secondaryColor: secondary,
                           expanded:
                               _dragFraction != null || _hoverFraction != null,
                           dragging: _dragFraction != null,
@@ -195,29 +186,22 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: Colors.black.withAlpha(110),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                '${formatMediaDuration(displayPos)} / ${formatMediaDuration(widget.duration)}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
+            Text(
+              '${formatMediaDuration(displayPos)} / ${formatMediaDuration(widget.duration)}',
+              style: const TextStyle(
+                color: SwColors.textPrimary,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
             if (widget.isSynced)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: colorScheme.primary.withAlpha(45),
+                  color: Colors.black.withAlpha(140),
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: colorScheme.primary.withAlpha(150)),
+                  border: Border.all(color: SwColors.borderStrong),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -234,10 +218,10 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                     const Text(
                       'SYNCED CONTROLS',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: SwColors.textPrimary,
                         fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.6,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
                       ),
                     ),
                   ],
@@ -265,7 +249,6 @@ class _SeekBarPainter extends CustomPainter {
     required this.bufferedFraction,
     required this.hoverFraction,
     required this.accentColor,
-    required this.secondaryColor,
     required this.expanded,
     required this.dragging,
     required this.chapterFractions,
@@ -275,14 +258,13 @@ class _SeekBarPainter extends CustomPainter {
   final double bufferedFraction;
   final double? hoverFraction;
   final Color accentColor;
-  final Color secondaryColor;
   final bool expanded;
   final bool dragging;
   final List<double> chapterFractions;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final trackHeight = expanded ? 6.0 : 4.0;
+    final trackHeight = expanded ? 5.5 : 3.5;
     final centerY = size.height / 2;
     final trackRect = RRect.fromRectAndRadius(
       Rect.fromLTWH(0, centerY - trackHeight / 2, size.width, trackHeight),
@@ -292,7 +274,7 @@ class _SeekBarPainter extends CustomPainter {
     // Background track
     canvas.drawRRect(
       trackRect,
-      Paint()..color = Colors.white.withAlpha(48),
+      Paint()..color = Colors.white.withAlpha(45),
     );
 
     // Buffered range
@@ -303,7 +285,7 @@ class _SeekBarPainter extends CustomPainter {
           Rect.fromLTWH(0, centerY - trackHeight / 2, bufWidth, trackHeight),
           Radius.circular(trackHeight / 2),
         ),
-        Paint()..color = Colors.white.withAlpha(95),
+        Paint()..color = Colors.white.withAlpha(90),
       );
     }
 
@@ -315,54 +297,44 @@ class _SeekBarPainter extends CustomPainter {
           Rect.fromLTWH(0, centerY - trackHeight / 2, hoverWidth, trackHeight),
           Radius.circular(trackHeight / 2),
         ),
-        Paint()..color = accentColor.withAlpha(75),
+        Paint()..color = accentColor.withAlpha(70),
       );
     }
 
-    // Played range with gradient
+    // Played range
     if (playedFraction > 0) {
       final playWidth = (size.width * playedFraction).clamp(2.0, size.width);
-      final rect =
-          Rect.fromLTWH(0, centerY - trackHeight / 2, playWidth, trackHeight);
       canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, Radius.circular(trackHeight / 2)),
-        Paint()
-          ..shader = LinearGradient(
-            colors: [accentColor, secondaryColor],
-          ).createShader(rect),
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(0, centerY - trackHeight / 2, playWidth, trackHeight),
+          Radius.circular(trackHeight / 2),
+        ),
+        Paint()..color = accentColor,
       );
     }
 
     // Chapter markers
-    final markerPaint = Paint()..color = SwColors.warning;
+    final markerPaint = Paint()..color = Colors.white70;
     for (final f in chapterFractions) {
       final x = size.width * f;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(x, centerY), width: 2.5, height: 10),
-          const Radius.circular(1.5),
-        ),
+      canvas.drawRect(
+        Rect.fromCenter(center: Offset(x, centerY), width: 2, height: 9),
         markerPaint,
       );
     }
 
-    // Thumb glow + crisp dot
+    // Thumb dot
     final thumbX = (size.width * playedFraction).clamp(0.0, size.width);
     if (expanded) {
       canvas.drawCircle(
         Offset(thumbX, centerY),
-        dragging ? 15.0 : 12.0,
-        Paint()..color = accentColor.withAlpha(75),
+        dragging ? 13.0 : 10.0,
+        Paint()..color = accentColor.withAlpha(65),
       );
     }
     canvas.drawCircle(
       Offset(thumbX, centerY),
-      dragging ? 9.0 : (expanded ? 7.5 : 5.5),
-      Paint()..color = Colors.white,
-    );
-    canvas.drawCircle(
-      Offset(thumbX, centerY),
-      dragging ? 5.5 : (expanded ? 4.5 : 3.5),
+      dragging ? 8.0 : (expanded ? 6.5 : 5.0),
       Paint()..color = accentColor,
     );
   }
@@ -373,7 +345,6 @@ class _SeekBarPainter extends CustomPainter {
         oldDelegate.bufferedFraction != bufferedFraction ||
         oldDelegate.hoverFraction != hoverFraction ||
         oldDelegate.accentColor != accentColor ||
-        oldDelegate.secondaryColor != secondaryColor ||
         oldDelegate.expanded != expanded ||
         oldDelegate.dragging != dragging ||
         oldDelegate.chapterFractions.length != chapterFractions.length;

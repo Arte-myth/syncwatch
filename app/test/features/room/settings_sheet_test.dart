@@ -14,7 +14,7 @@ void main() {
 
     var latest = const UserSettings(
       displayName: 'Host',
-      avatarColor: '#6C63FF',
+      avatarColor: '#F59E0B',
       serverUrl: 'http://127.0.0.1:3000',
     );
     ControlMode? changedMode;
@@ -37,25 +37,28 @@ void main() {
       ),
     );
 
-    // Host control mode toggle
+    // Room Rules category is selected first for host in room
     await tester.tap(find.text('Host Only'));
     await tester.pumpAndSettle();
     expect(changedMode, ControlMode.hostOnly);
 
-    // Wait-for-everyone toggle
     await tester.tap(find.byKey(const Key('settings_wait_for_everyone')));
     await tester.pumpAndSettle();
     expect(changedWait, isFalse);
 
-    // Auto-duck toggle
+    // Switch to Audio & Sync tab
+    await tester.tap(find.byKey(const Key('settings_tab_syncAndAudio')));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byKey(const Key('settings_auto_duck')));
     await tester.pumpAndSettle();
     expect(latest.autoDuck, isFalse);
 
-    // Scroll to experimental yt-dlp and verify notice prompt gate
-    final ytSwitch = find.byKey(const Key('settings_ytdlp_switch'));
-    await tester.scrollUntilVisible(ytSwitch, 200);
-    await tester.tap(ytSwitch);
+    // Switch to Advanced tab and verify experimental yt-dlp prompt gate
+    await tester.tap(find.byKey(const Key('settings_tab_advanced')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('settings_ytdlp_switch')));
     await tester.pumpAndSettle();
     expect(find.text('Experimental yt-dlp Support'), findsOneWidget);
 

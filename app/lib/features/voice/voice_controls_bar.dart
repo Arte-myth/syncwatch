@@ -39,7 +39,7 @@ class VoiceControlsBar extends StatelessWidget {
 
         return Container(
           decoration: const BoxDecoration(
-            color: Color(0xFF0E1019),
+            color: SwColors.bar,
             border: Border(bottom: BorderSide(color: SwColors.border)),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -48,16 +48,16 @@ class VoiceControlsBar extends StatelessWidget {
               if (!isConnected && !isConnecting)
                 ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
-                  child: FilledButton.tonalIcon(
+                  child: OutlinedButton.icon(
                     key: const Key('voice_join_button'),
                     onPressed: onJoinVoice,
-                    icon: const Icon(Icons.headset_mic_outlined, size: 18),
+                    icon: const Icon(Icons.headset_mic_outlined, size: 17),
                     label: const Text('Join Voice'),
                   ),
                 ),
               if (isConnecting)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: SwGlassPill(
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -95,13 +95,15 @@ class VoiceControlsBar extends StatelessWidget {
                                 s.pushToTalk ? null : controller.toggleMute,
                             style: IconButton.styleFrom(
                               backgroundColor: s.muted
-                                  ? SwColors.danger.withAlpha(32)
+                                  ? SwColors.danger.withAlpha(30)
                                   : s.localSpeaking
-                                      ? SwColors.success.withAlpha(36)
+                                      ? SwColors.success.withAlpha(32)
                                       : SwColors.surfaceElevated,
                             ),
                             icon: Icon(
-                              s.muted ? Icons.mic_off_rounded : Icons.mic_rounded,
+                              s.muted
+                                  ? Icons.mic_off_rounded
+                                  : Icons.mic_rounded,
                               color: s.muted
                                   ? SwColors.danger
                                   : s.localSpeaking
@@ -138,10 +140,9 @@ class VoiceControlsBar extends StatelessWidget {
                                 style: FilledButton.styleFrom(
                                   backgroundColor: !s.muted
                                       ? SwColors.success
-                                      : cs.primary,
-                                  foregroundColor: !s.muted
-                                      ? Colors.black
-                                      : Colors.white,
+                                      : SwColors.surfaceHighest,
+                                  foregroundColor:
+                                      !s.muted ? Colors.black : Colors.white,
                                 ),
                                 child: Text(
                                   !s.muted ? 'Talking...' : 'Hold to Talk',
@@ -247,7 +248,7 @@ class VoiceControlsBar extends StatelessWidget {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: SwColors.danger.withAlpha(30),
+                          color: SwColors.danger.withAlpha(28),
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(
                             color: SwColors.danger.withAlpha(110),

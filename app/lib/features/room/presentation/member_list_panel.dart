@@ -50,7 +50,7 @@ class MemberListPanel extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: SwColors.surfaceElevated,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: m.speaking
                   ? SwColors.success.withAlpha(150)
@@ -77,7 +77,7 @@ class MemberListPanel extends StatelessWidget {
                         ? m.displayName[0].toUpperCase()
                         : '?',
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: Colors.black,
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),
@@ -110,8 +110,8 @@ class MemberListPanel extends StatelessWidget {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: SwColors.warning.withAlpha(38),
-                              borderRadius: BorderRadius.circular(6),
+                              color: SwColors.warning.withAlpha(32),
+                              borderRadius: BorderRadius.circular(5),
                             ),
                             child: const Text(
                               'HOST',

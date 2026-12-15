@@ -327,55 +327,72 @@ class _SyncWatchPlayerScreenState extends ConsumerState<SyncWatchPlayerScreen>
             onEnterPip: Platform.isAndroid ? _enterPip : null,
             errorMessage: _errorMessage,
             emptyStateWidget: _currentTitle == null
-                ? Center(
-                    child: SwSurfaceCard(
-                      padding: const EdgeInsets.all(24),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 340),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: cs.primary.withAlpha(32),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.movie_creation_outlined,
-                                size: 32,
-                                color: cs.primary,
+                ? Stack(
+                    children: [
+                      if (Navigator.of(context).canPop())
+                        Positioned(
+                          top: 12,
+                          left: 12,
+                          child: IconButton(
+                            tooltip: 'Back',
+                            icon: const Icon(Icons.arrow_back_rounded),
+                            onPressed: () => Navigator.of(context).pop(),
+                          ),
+                        ),
+                      Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: SwSurfaceCard(
+                            padding: const EdgeInsets.all(24),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 360),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(14),
+                                    decoration: BoxDecoration(
+                                      color: cs.primary.withAlpha(28),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      Icons.movie_creation_outlined,
+                                      size: 32,
+                                      color: cs.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  const Text(
+                                    'Solo Player',
+                                    style: TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    Platform.isWindows
+                                        ? 'Drop any MKV/MP4 video here or browse your files.'
+                                        : 'Choose a local video file to start watching.',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: SwColors.textSecondary,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  FilledButton.icon(
+                                    onPressed: _pickVideoFile,
+                                    icon: const Icon(Icons.folder_open_rounded),
+                                    label: const Text('Open Video File'),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 14),
-                            const Text(
-                              'Solo Player',
-                              style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              Platform.isWindows
-                                  ? 'Drop any MKV/MP4 video here or browse your files.'
-                                  : 'Choose a local video file to start watching.',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: SwColors.textSecondary,
-                                fontSize: 13,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            FilledButton.icon(
-                              onPressed: _pickVideoFile,
-                              icon: const Icon(Icons.folder_open_rounded),
-                              label: const Text('Open Video File'),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   )
                 : null,
             bannerWidget: _resumeCandidate != null

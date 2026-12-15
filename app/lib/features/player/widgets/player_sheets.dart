@@ -50,7 +50,7 @@ Future<void> showTracksSheet({
                           subtitle: 'Changes apply only on your device.',
                         ),
                       ),
-                      FilledButton.tonalIcon(
+                      OutlinedButton.icon(
                         onPressed: () {
                           Navigator.of(ctx).pop();
                           onPickExternalSubtitle();
@@ -66,8 +66,8 @@ Future<void> showTracksSheet({
                       margin: const EdgeInsets.only(bottom: 12),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: SwColors.warning.withAlpha(28),
-                        borderRadius: BorderRadius.circular(12),
+                        color: SwColors.warning.withAlpha(24),
+                        borderRadius: BorderRadius.circular(10),
                         border: Border.all(
                           color: SwColors.warning.withAlpha(110),
                         ),
@@ -148,7 +148,7 @@ Future<void> showTracksSheet({
                                 ? 'Off'
                                 : (t.title ?? t.language ?? 'Track ${t.id}'),
                             badge: t.codec,
-                            accent: cs.secondary,
+                            accent: cs.primary,
                             onTap: () {
                               onSelectSubtitle(t);
                               Navigator.of(ctx).pop();
@@ -186,8 +186,8 @@ class _TrackTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       dense: true,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      tileColor: selected ? accent.withAlpha(30) : null,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+      tileColor: selected ? accent.withAlpha(28) : null,
       leading: Icon(
         selected ? Icons.check_circle_rounded : Icons.circle_outlined,
         color: selected ? accent : SwColors.textMuted,
@@ -204,7 +204,7 @@ class _TrackTile extends StatelessWidget {
           ? Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: Colors.white.withAlpha(14),
+                color: Colors.white.withAlpha(12),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
@@ -249,7 +249,8 @@ Future<void> showSubtitleStyleAndDelaySheet({
 
       return StatefulBuilder(
         builder: (ctx, setModalState) {
-          final previewTextColor = _parseArgbHex(style.textColorHex, Colors.white);
+          final previewTextColor =
+              _parseArgbHex(style.textColorHex, Colors.white);
           final previewBgColor =
               _parseArgbHex(style.bgColorHex, Colors.transparent);
 
@@ -271,16 +272,14 @@ Future<void> showSubtitleStyleAndDelaySheet({
                         subtitle: 'Customize readability only on your screen.',
                       ),
                       const SizedBox(height: 14),
-                      // Live subtitle preview card
+                      // Neutral cinema subtitle preview
                       Container(
                         width: double.infinity,
-                        height: 82,
+                        height: 80,
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF191D2F), Color(0xFF0C0E18)],
-                          ),
+                          color: const Color(0xFF0B0B0D),
+                          borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: SwColors.border),
                         ),
                         child: Align(
@@ -361,9 +360,9 @@ Future<void> showSubtitleStyleAndDelaySheet({
                               children: [
                                 for (final entry in const <String, Color>{
                                   '#FFFFFFFF': Colors.white,
-                                  '#FFFFFF00': Colors.yellow,
-                                  '#FF00FFFF': Colors.cyan,
-                                  '#FF90EE90': Colors.lightGreenAccent,
+                                  '#FFFFFF00': Color(0xFFFACC15),
+                                  '#FFFFB347': Color(0xFFFFB347),
+                                  '#FF86EFAC': Color(0xFF86EFAC),
                                 }.entries)
                                   ChoiceChip(
                                     label: Container(

@@ -33,9 +33,8 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _waitForEveryone = true;
   int _maxMembers = 8;
   bool _busy = false;
-  bool _showServerEditor = false;
   bool _showJoinPassword = false;
-  bool _showCreateOptions = false;
+  bool _showCreateAdvanced = false;
   bool? _serverReachable;
   bool _pingingServer = false;
   String? _error;
@@ -71,7 +70,7 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (ctx) => AlertDialog(
         title: const Row(
           children: [
-            SwBrandLogo(size: 36),
+            SwBrandLogo(size: 32),
             SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -86,15 +85,15 @@ class _HomeScreenState extends State<HomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Watch movies, shows, and links together in real-time sync with voice and chat.',
-              style: TextStyle(color: SwColors.textSecondary, height: 1.4),
+              'Watch movies, local files, and links together in real-time sync with voice and chat.',
+              style: TextStyle(color: SwColors.textSecondary, height: 1.45),
             ),
             const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: cs.primary.withAlpha(20),
-                borderRadius: BorderRadius.circular(12),
+                color: SwColors.surface,
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: cs.primary.withAlpha(70)),
               ),
               child: const Row(
@@ -109,7 +108,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: TextStyle(
                         fontSize: 12.5,
                         color: SwColors.textPrimary,
-                        height: 1.35,
+                        height: 1.4,
                       ),
                     ),
                   ),
@@ -119,15 +118,14 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
-          FilledButton.icon(
+          FilledButton(
             onPressed: () async {
               final updated = current.copyWith(firstRunAccepted: true);
               await UserIdentityStore.save(updated);
               if (mounted) setState(() => _settings = updated);
               if (ctx.mounted) Navigator.of(ctx).pop();
             },
-            icon: const Icon(Icons.check_rounded),
-            label: const Text('Get Started'),
+            child: const Text('Get Started'),
           ),
         ],
       ),
@@ -138,7 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final cur = _settings ??
         const UserSettings(
           displayName: 'Viewer',
-          avatarColor: '#7C6BFF',
+          avatarColor: '#F59E0B',
           serverUrl: 'http://127.0.0.1:3000',
         );
     final updated = cur.copyWith(
@@ -152,30 +150,164 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) setState(() => _settings = updated);
   }
 
-  Future<void> _updateAvatarColor(String hex) async {
-    final cur = _settings;
-    if (cur == null) return;
-    final next = cur.copyWith(avatarColor: hex);
-    await UserIdentityStore.save(next);
-    if (mounted) setState(() => _settings = next);
-  }
-
-  Future<void> _testServerConnection() async {
-    setState(() {
-      _pingingServer = true;
-      _serverReachable = null;
-    });
-    await _persistIdentity();
-    final client = RoomClient(serverBaseUrl: _serverCtrl.text.trim());
-    try {
-      await client.lookupRoom('PING00');
-      if (mounted) setState(() => _serverReachable = true);
-    } on Exception {
-      if (mounted) setState(() => _serverReachable = false);
-    } finally {
-      await client.dispose();
-      if (mounted) setState(() => _pingingServer = false);
-    }
+  Future<void> _openProfileAndServerDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) {
+          final curColor = _settings?.avatarColor ?? '#F59E0B';
+          return AlertDialog(
+            title: const Text('Profile & Server'),
+            content: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: _nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Display Name',
+                      hintText: 'How friends see you',
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Avatar Color',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: SwColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final hex in UserIdentityStore.avatarPalette)
+                        GestureDetector(
+                          onTap: () async {
+                            final cur = _settings;
+                            if (cur == null) return;
+                            final next = cur.copyWith(avatarColor: hex);
+                            await UserIdentityStore.save(next);
+                            if (mounted) setState(() => _settings = next);
+                            setDlgState(() {});
+                          },
+                          child: Container(
+                            width: 26,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              color: parseHexColor(hex),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: curColor == hex
+                                    ? Colors.white
+                                    : Colors.transparent,
+                                width: 2.2,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _serverCtrl,
+                          onChanged: (_) => setState(() {}),
+                          decoration: const InputDecoration(
+                            labelText: 'Server URL',
+                            hintText: 'https://your-server.onrender.com',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        onPressed: _pingingServer
+                            ? null
+                            : () async {
+                                setDlgState(() {
+                                  _pingingServer = true;
+                                  _serverReachable = null;
+                                });
+                                await _persistIdentity();
+                                final client = RoomClient(
+                                  serverBaseUrl: _serverCtrl.text.trim(),
+                                );
+                                try {
+                                  await client.lookupRoom('PING00');
+                                  if (mounted) {
+                                    setState(() => _serverReachable = true);
+                                  }
+                                } on Exception {
+                                  if (mounted) {
+                                    setState(() => _serverReachable = false);
+                                  }
+                                } finally {
+                                  await client.dispose();
+                                  if (mounted) {
+                                    setState(() => _pingingServer = false);
+                                  }
+                                  if (ctx.mounted) setDlgState(() {});
+                                }
+                              },
+                        child: Text(_pingingServer ? '...' : 'Test'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ActionChip(
+                        label: const Text('Localhost (:3000)'),
+                        onPressed: () {
+                          _serverCtrl.text = 'http://127.0.0.1:3000';
+                          setDlgState(() {});
+                          setState(() {});
+                        },
+                      ),
+                      if (_serverReachable == true)
+                        const Chip(
+                          avatar: Icon(
+                            Icons.check_circle,
+                            size: 15,
+                            color: SwColors.success,
+                          ),
+                          label: Text('Online'),
+                        ),
+                      if (_serverReachable == false)
+                        const Chip(
+                          avatar: Icon(
+                            Icons.warning_amber_rounded,
+                            size: 15,
+                            color: SwColors.warning,
+                          ),
+                          label: Text('Unreachable'),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () async {
+                  await _persistIdentity();
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                },
+                child: const Text('Save'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _createRoom() async {
@@ -213,7 +345,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _joinRoom() async {
     final code = _joinCodeCtrl.text.trim().toUpperCase();
     if (code.length < 4) {
-      setState(() => _error = 'Enter a valid 6-character room code.');
+      setState(() => _error = 'Enter a valid room code.');
       return;
     }
 
@@ -249,13 +381,18 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openSettings() async {
     final cur = _settings ?? await UserIdentityStore.load();
     if (!mounted) return;
-    await showModalBottomSheet<void>(
+    await showDialog<void>(
       context: context,
-      isScrollControlled: true,
       builder: (ctx) => SettingsSheet(
         initialSettings: cur,
         onSettingsChanged: (next) {
-          if (mounted) setState(() => _settings = next);
+          if (mounted) {
+            setState(() {
+              _settings = next;
+              _nameCtrl.text = next.displayName;
+              _serverCtrl.text = next.serverUrl;
+            });
+          }
         },
       ),
     );
@@ -280,605 +417,424 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final preset = AppTheme.themeNotifier.value;
-    final avatarHex = _settings?.avatarColor ?? '#7C6BFF';
+    final avatarHex = _settings?.avatarColor ?? '#F59E0B';
     final avatarColor = parseHexColor(avatarHex, cs.primary);
     final displayName = _nameCtrl.text.trim().isEmpty
         ? (_settings?.displayName ?? 'Viewer')
         : _nameCtrl.text.trim();
+    final hostLabel = _shortServerHost(_serverCtrl.text);
 
     return Scaffold(
-      body: Stack(
-        children: [
-          // Atmospheric aurora background glow
-          Positioned(
-            top: -140,
-            left: -80,
-            child: IgnorePointer(
-              child: Container(
-                width: 420,
-                height: 420,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      preset.primary.withAlpha(42),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
+      backgroundColor: SwColors.canvas,
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Sleek Studio Header Bar
+            Container(
+              height: 60,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              decoration: const BoxDecoration(
+                color: SwColors.bar,
+                border: Border(bottom: BorderSide(color: SwColors.border)),
               ),
-            ),
-          ),
-          Positioned(
-            bottom: -160,
-            right: -100,
-            child: IgnorePointer(
-              child: Container(
-                width: 440,
-                height: 440,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      preset.secondary.withAlpha(28),
-                      Colors.transparent,
-                    ],
+              child: Row(
+                children: [
+                  const SwBrandLogo(size: 30),
+                  const SizedBox(width: 10),
+                  const Text(
+                    'SyncWatch',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.3,
+                      color: SwColors.textPrimary,
+                    ),
                   ),
-                ),
-              ),
-            ),
-          ),
-          SafeArea(
-            child: Column(
-              children: [
-                // Custom top bar
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 16, 8),
-                  child: Row(
-                    children: [
-                      const SwBrandLogo(size: 36),
-                      const SizedBox(width: 12),
-                      const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                  const Spacer(),
+                  // Profile & Server button
+                  InkWell(
+                    key: const Key('home_profile_button'),
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: _openProfileAndServerDialog,
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
+                      decoration: BoxDecoration(
+                        color: SwColors.surfaceElevated,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: SwColors.border),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
+                          CircleAvatar(
+                            radius: 13,
+                            backgroundColor: avatarColor,
+                            child: Text(
+                              displayName.isNotEmpty
+                                  ? displayName[0].toUpperCase()
+                                  : '?',
+                              style: const TextStyle(
+                                color: Colors.black,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
                           Text(
-                            'SyncWatch',
-                            style: TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.4,
+                            displayName,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
                               color: SwColors.textPrimary,
                             ),
                           ),
-                          Text(
-                            'Watch together in real-time sync',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: SwColors.textMuted,
+                          if (hostLabel.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              width: 4,
+                              height: 4,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: _serverReachable == false
+                                    ? SwColors.danger
+                                    : SwColors.success,
+                              ),
                             ),
+                            const SizedBox(width: 6),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 160),
+                              child: Text(
+                                hostLabel,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: SwColors.textMuted,
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 16,
+                            color: SwColors.textSecondary,
                           ),
                         ],
                       ),
-                      const Spacer(),
-                      FilledButton.tonalIcon(
-                        onPressed: () => context.push('/player-spike'),
-                        icon: const Icon(Icons.play_circle_outline, size: 18),
-                        label: const Text('Solo Player'),
-                      ),
-                      const SizedBox(width: 6),
-                      ConstrainedBox(
-                        constraints:
-                            const BoxConstraints(minWidth: 48, minHeight: 48),
-                        child: IconButton(
-                          key: const Key('home_settings_button'),
-                          tooltip: 'Settings & Theme',
-                          icon: const Icon(Icons.tune_rounded),
-                          onPressed: _openSettings,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 920),
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-                        child: Column(
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints:
+                        const BoxConstraints(minWidth: 48, minHeight: 48),
+                    child: IconButton(
+                      key: const Key('home_settings_button'),
+                      tooltip: 'Settings & Theme',
+                      icon: const Icon(Icons.settings_outlined),
+                      onPressed: _openSettings,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1020),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 28,
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isWide = constraints.maxWidth >= 760;
+
+                        final partyColumn = Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            // Profile & Server quick card
-                            SwEntrance(
+                            const SwEntrance(
                               delayMs: 0,
-                              child: _buildProfileBar(
-                                cs,
-                                avatarColor,
-                                avatarHex,
-                                displayName,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Watch together,\nframe by frame.',
+                                    style: TextStyle(
+                                      fontSize: 32,
+                                      height: 1.12,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -0.8,
+                                      color: SwColors.textPrimary,
+                                    ),
+                                  ),
+                                  SizedBox(height: 8),
+                                  Text(
+                                    'No uploads or accounts. Stream your file directly, sync local copies, or paste a link.',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      color: SwColors.textSecondary,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            AnimatedSize(
-                              duration: const Duration(milliseconds: 220),
-                              curve: Curves.easeOutCubic,
-                              child: _error == null
-                                  ? const SizedBox.shrink()
-                                  : Padding(
-                                      padding: const EdgeInsets.only(top: 14),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 14,
-                                          vertical: 12,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: SwColors.danger.withAlpha(32),
-                                          borderRadius:
-                                              BorderRadius.circular(14),
-                                          border: Border.all(
-                                            color:
-                                                SwColors.danger.withAlpha(110),
-                                          ),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            const Icon(
-                                              Icons.error_outline_rounded,
-                                              color: SwColors.danger,
-                                              size: 20,
-                                            ),
-                                            const SizedBox(width: 10),
-                                            Expanded(
-                                              child: Text(
-                                                _error!,
-                                                style: const TextStyle(
-                                                  color: SwColors.textPrimary,
-                                                  fontSize: 13,
-                                                ),
-                                              ),
-                                            ),
-                                            IconButton(
-                                              icon: const Icon(
-                                                Icons.close,
-                                                size: 18,
-                                              ),
-                                              onPressed: () =>
-                                                  setState(() => _error = null),
-                                            ),
-                                          ],
-                                        ),
+                            if (_error != null) ...[
+                              const SizedBox(height: 14),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: SwColors.danger.withAlpha(24),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: SwColors.danger.withAlpha(110),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.error_outline_rounded,
+                                      size: 18,
+                                      color: SwColors.danger,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        _error!,
+                                        style: const TextStyle(fontSize: 13),
                                       ),
                                     ),
-                            ),
-                            const SizedBox(height: 18),
-                            // Main Join / Create cards side-by-side on desktop
-                            LayoutBuilder(
-                              builder: (context, constraints) {
-                                final isWide = constraints.maxWidth >= 680;
-                                final joinCard = SwEntrance(
-                                  delayMs: 60,
-                                  child: _buildJoinCard(cs),
-                                );
-                                final createCard = SwEntrance(
-                                  delayMs: 120,
-                                  child: _buildCreateCard(cs),
-                                );
-
-                                if (isWide) {
-                                  return Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Expanded(child: joinCard),
-                                      const SizedBox(width: 16),
-                                      Expanded(child: createCard),
-                                    ],
-                                  );
-                                }
-                                return Column(
-                                  children: [
-                                    joinCard,
-                                    const SizedBox(height: 16),
-                                    createCard,
+                                    IconButton(
+                                      icon: const Icon(Icons.close, size: 16),
+                                      onPressed: () =>
+                                          setState(() => _error = null),
+                                    ),
                                   ],
-                                );
-                              },
-                            ),
-                            const SizedBox(height: 20),
-                            // Clear 3-mode guide strip
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 22),
+                            // Quick Join Bar
                             SwEntrance(
-                              delayMs: 180,
-                              child: _buildModesExplainer(cs),
+                              delayMs: 50,
+                              child: _buildJoinPanel(),
+                            ),
+                            const SizedBox(height: 14),
+                            // Host New Party Card
+                            SwEntrance(
+                              delayMs: 100,
+                              child: _buildHostPanel(cs),
                             ),
                           ],
-                        ),
-                      ),
+                        );
+
+                        final railColumn = Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SwEntrance(
+                              delayMs: 140,
+                              child: _buildSoloPlayerCard(cs),
+                            ),
+                            const SizedBox(height: 14),
+                            SwEntrance(
+                              delayMs: 180,
+                              child: _buildHowItWorksCard(cs),
+                            ),
+                          ],
+                        );
+
+                        if (isWide) {
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 6, child: partyColumn),
+                              const SizedBox(width: 22),
+                              Expanded(flex: 4, child: railColumn),
+                            ],
+                          );
+                        }
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            partyColumn,
+                            const SizedBox(height: 18),
+                            railColumn,
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildProfileBar(
-    ColorScheme cs,
-    Color avatarColor,
-    String avatarHex,
-    String displayName,
-  ) {
-    final hostLabel = _shortServerHost(_serverCtrl.text);
+  Widget _buildJoinPanel() {
     return SwSurfaceCard(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 21,
-                backgroundColor: avatarColor,
-                child: Text(
-                  displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: TextField(
-                  controller: _nameCtrl,
-                  onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                    labelText: 'Your Display Name',
-                    hintText: 'How friends see you in the room',
-                    isDense: true,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              SwGlassPill(
-                onTap: () =>
-                    setState(() => _showServerEditor = !_showServerEditor),
-                borderColor: _serverReachable == true
-                    ? SwColors.success.withAlpha(120)
-                    : _serverReachable == false
-                        ? SwColors.danger.withAlpha(120)
-                        : SwColors.borderStrong,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SwPulseDot(
-                      size: 7,
-                      pulse: _serverReachable == true,
-                      color: _serverReachable == false
-                          ? SwColors.danger
-                          : _serverReachable == true
-                              ? SwColors.success
-                              : cs.primary,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      hostLabel.isEmpty ? 'Set Server' : hostLabel,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: SwColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      _showServerEditor
-                          ? Icons.expand_less_rounded
-                          : Icons.edit_outlined,
-                      size: 15,
-                      color: SwColors.textSecondary,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          const Text(
+            'Join a Room',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: SwColors.textPrimary,
+            ),
           ),
           const SizedBox(height: 12),
-          // Avatar color picker strip
           Row(
             children: [
-              const Text(
-                'Avatar Color',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: SwColors.textSecondary,
+              Expanded(
+                child: TextField(
+                  controller: _joinCodeCtrl,
+                  textCapitalization: TextCapitalization.characters,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 3,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                  decoration: const InputDecoration(
+                    hintText: 'Enter room code (e.g. PX2YQJ)',
+                    prefixIcon: Icon(Icons.tag_rounded, size: 18),
+                  ),
+                  onSubmitted: (_) => _busy ? null : _joinRoom(),
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    for (final hex in UserIdentityStore.avatarPalette)
-                      GestureDetector(
-                        onTap: () => _updateAvatarColor(hex),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          width: 22,
-                          height: 22,
-                          decoration: BoxDecoration(
-                            color: parseHexColor(hex),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: avatarHex == hex
-                                  ? Colors.white
-                                  : Colors.transparent,
-                              width: 2.2,
-                            ),
-                            boxShadow: avatarHex == hex
-                                ? [
-                                    BoxShadow(
-                                      color: parseHexColor(hex).withAlpha(140),
-                                      blurRadius: 8,
-                                    ),
-                                  ]
-                                : null,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+              const SizedBox(width: 10),
+              FilledButton(
+                onPressed: _busy ? null : _joinRoom,
+                child: Text(_busy ? 'Joining...' : 'Join'),
               ),
             ],
           ),
-          // Collapsible server editor
-          AnimatedSize(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            child: !_showServerEditor
-                ? const SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsets.only(top: 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Divider(height: 1),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _serverCtrl,
-                                onChanged: (_) => setState(() {}),
-                                decoration: const InputDecoration(
-                                  labelText: 'SyncWatch Server URL',
-                                  hintText: 'https://your-server.onrender.com',
-                                  prefixIcon: Icon(Icons.dns_outlined, size: 18),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            FilledButton.tonal(
-                              onPressed:
-                                  _pingingServer ? null : _testServerConnection,
-                              child: _pingingServer
-                                  ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Text('Test'),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          children: [
-                            ActionChip(
-                              label: const Text('Localhost (:3000)'),
-                              onPressed: () {
-                                _serverCtrl.text = 'http://127.0.0.1:3000';
-                                _persistIdentity();
-                                setState(() {});
-                              },
-                            ),
-                            if (_serverReachable == true)
-                              const Chip(
-                                avatar: Icon(
-                                  Icons.check_circle,
-                                  size: 15,
-                                  color: SwColors.success,
-                                ),
-                                label: Text('Server online'),
-                              ),
-                            if (_serverReachable == false)
-                              const Chip(
-                                avatar: Icon(
-                                  Icons.warning_amber_rounded,
-                                  size: 15,
-                                  color: SwColors.warning,
-                                ),
-                                label: Text('Unreachable (or waking up)'),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildJoinCard(ColorScheme cs) {
-    return SwSurfaceCard(
-      glowColor: cs.primary.withAlpha(38),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SwSectionHeader(
-            icon: Icons.login_rounded,
-            title: 'Join a Watch Party',
-            subtitle: 'Enter the 6-character code shared by your host.',
-            accent: cs.primary,
-          ),
-          const SizedBox(height: 18),
-          TextField(
-            controller: _joinCodeCtrl,
-            textCapitalization: TextCapitalization.characters,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 4,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-            decoration: const InputDecoration(
-              labelText: 'Room Code',
-              hintText: 'ABC234',
-              prefixIcon: Icon(Icons.tag_rounded),
-            ),
-            onSubmitted: (_) => _busy ? null : _joinRoom(),
-          ),
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () =>
-                  setState(() => _showJoinPassword = !_showJoinPassword),
-              icon: Icon(
-                _showJoinPassword
-                    ? Icons.lock_open_rounded
-                    : Icons.lock_outline_rounded,
-                size: 16,
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              TextButton.icon(
+                onPressed: () =>
+                    setState(() => _showJoinPassword = !_showJoinPassword),
+                icon: Icon(
+                  _showJoinPassword
+                      ? Icons.lock_open_rounded
+                      : Icons.lock_outline_rounded,
+                  size: 15,
+                ),
+                label: Text(
+                  _showJoinPassword ? 'Hide password' : 'Has password?',
+                  style: const TextStyle(fontSize: 12.5),
+                ),
               ),
-              label: Text(
-                _showJoinPassword
-                    ? 'Hide room password'
-                    : 'Room has a password?',
-                style: const TextStyle(fontSize: 12.5),
-              ),
-            ),
+            ],
           ),
           AnimatedSize(
             duration: const Duration(milliseconds: 180),
             child: !_showJoinPassword
                 ? const SizedBox.shrink()
                 : Padding(
-                    padding: const EdgeInsets.only(top: 6, bottom: 4),
+                    padding: const EdgeInsets.only(top: 6),
                     child: TextField(
                       controller: _joinPasswordCtrl,
                       obscureText: true,
                       decoration: const InputDecoration(
                         labelText: 'Room Password',
-                        prefixIcon: Icon(Icons.key_rounded, size: 18),
+                        prefixIcon: Icon(Icons.key_rounded, size: 17),
                       ),
                     ),
                   ),
-          ),
-          const SizedBox(height: 14),
-          FilledButton.icon(
-            onPressed: _busy ? null : _joinRoom,
-            icon: _busy
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.arrow_forward_rounded),
-            label: Text(_busy ? 'Connecting...' : 'Join Room'),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildCreateCard(ColorScheme cs) {
+  Widget _buildHostPanel(ColorScheme cs) {
     return SwSurfaceCard(
-      accentBorder: cs.primary.withAlpha(80),
-      glowColor: cs.secondary.withAlpha(32),
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SwSectionHeader(
-            icon: Icons.live_tv_rounded,
-            title: 'Host a New Room',
-            subtitle:
-                'Start an instant room and invite up to $_maxMembers friends.',
-            accent: cs.secondary,
+          Row(
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Host a Watch Party',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: SwColors.textPrimary,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Instant room code • No account needed',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: SwColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    setState(() => _showCreateAdvanced = !_showCreateAdvanced),
+                icon: Icon(
+                  _showCreateAdvanced
+                      ? Icons.expand_less_rounded
+                      : Icons.tune_rounded,
+                  size: 16,
+                ),
+                label: const Text('Options'),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          // Friendly plain-English control permission selector
-          const Text(
-            'Who can pause & seek?',
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: SwColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 14),
           SegmentedButton<ControlMode>(
             segments: const [
               ButtonSegment(
                 value: ControlMode.everyone,
-                icon: Icon(Icons.groups_rounded, size: 17),
-                label: Text('Everyone'),
+                icon: Icon(Icons.groups_rounded, size: 16),
+                label: Text('Everyone Controls'),
               ),
               ButtonSegment(
                 value: ControlMode.hostOnly,
-                icon: Icon(Icons.shield_outlined, size: 17),
+                icon: Icon(Icons.shield_outlined, size: 16),
                 label: Text('Host Only'),
               ),
             ],
             selected: {_controlMode},
             onSelectionChanged: (s) => setState(() => _controlMode = s.first),
           ),
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () =>
-                  setState(() => _showCreateOptions = !_showCreateOptions),
-              icon: Icon(
-                _showCreateOptions
-                    ? Icons.expand_less_rounded
-                    : Icons.tune_rounded,
-                size: 16,
-              ),
-              label: Text(
-                _showCreateOptions
-                    ? 'Hide room options'
-                    : 'More options (Password, Buffering, Max $_maxMembers)',
-                style: const TextStyle(fontSize: 12.5),
-              ),
-            ),
-          ),
           AnimatedSize(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-            child: !_showCreateOptions
+            duration: const Duration(milliseconds: 180),
+            child: !_showCreateAdvanced
                 ? const SizedBox.shrink()
                 : Padding(
-                    padding: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.only(top: 12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           dense: true,
-                          title: const Text(
-                            'Wait if anyone buffers',
-                            style: TextStyle(fontSize: 13.5),
-                          ),
+                          title: const Text('Wait if someone buffers'),
                           subtitle: const Text(
-                            'Auto-pause so nobody misses scenes',
+                            'Auto-pause if a viewer lags over 1s',
                             style: TextStyle(
                               fontSize: 11.5,
                               color: SwColors.textMuted,
@@ -888,11 +844,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           onChanged: (v) =>
                               setState(() => _waitForEveryone = v),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 4),
                         Row(
                           children: [
                             const Text(
-                              'Room limit',
+                              'Max viewers',
                               style: TextStyle(
                                 fontSize: 12.5,
                                 color: SwColors.textSecondary,
@@ -917,23 +873,17 @@ class _HomeScreenState extends State<HomeScreen> {
                           obscureText: true,
                           decoration: const InputDecoration(
                             labelText: 'Optional Room Password',
-                            hintText: 'Leave blank for open invite link',
-                            prefixIcon: Icon(Icons.lock_outline, size: 18),
-                            isDense: true,
+                            prefixIcon: Icon(Icons.lock_outline, size: 17),
                           ),
                         ),
                       ],
                     ),
                   ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: _busy ? null : _createRoom,
-            style: FilledButton.styleFrom(
-              backgroundColor: cs.primary,
-              foregroundColor: Colors.white,
-            ),
-            icon: const Icon(Icons.add_circle_outline_rounded),
+            icon: const Icon(Icons.add_rounded),
             label: const Text('Create & Enter Room'),
           ),
         ],
@@ -941,65 +891,97 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildModesExplainer(ColorScheme cs) {
+  Widget _buildSoloPlayerCard(ColorScheme cs) {
     return SwSurfaceCard(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
+      onTap: () => context.push('/player-spike'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: cs.primary.withAlpha(28),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.play_circle_outline_rounded,
+                  color: cs.primary,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Solo Player',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: SwColors.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      'Local MKV, 4K HDR & external subtitles',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: SwColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.arrow_forward_rounded,
+                size: 18,
+                color: SwColors.textSecondary,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHowItWorksCard(ColorScheme cs) {
+    return SwSurfaceCard(
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            '3 WAYS TO WATCH TOGETHER',
+            'WAYS TO WATCH',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              letterSpacing: 1.2,
+              letterSpacing: 1.1,
               color: SwColors.textMuted,
             ),
           ),
+          const SizedBox(height: 14),
+          _HowRow(
+            numLabel: '1',
+            title: 'Stream Your File',
+            desc: 'Send bytes directly peer-to-peer from your device.',
+            accent: cs.primary,
+          ),
           const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final isWide = constraints.maxWidth >= 600;
-              final items = [
-                _ModeMiniTile(
-                  icon: Icons.bolt_rounded,
-                  color: cs.primary,
-                  title: 'Share Your File',
-                  desc: 'Stream directly from your device via P2P — no upload.',
-                ),
-                _ModeMiniTile(
-                  icon: Icons.folder_copy_outlined,
-                  color: cs.secondary,
-                  title: 'Local File Match',
-                  desc: 'Everyone already owns the video? Instant zero-data sync.',
-                ),
-                const _ModeMiniTile(
-                  icon: Icons.link_rounded,
-                  color: SwColors.warning,
-                  title: 'Link or YouTube',
-                  desc: 'Paste any direct video link, HLS stream, or YouTube URL.',
-                ),
-              ];
-
-              if (isWide) {
-                return Row(
-                  children: [
-                    for (var i = 0; i < items.length; i++) ...[
-                      Expanded(child: items[i]),
-                      if (i < items.length - 1) const SizedBox(width: 12),
-                    ],
-                  ],
-                );
-              }
-              return Column(
-                children: [
-                  for (var i = 0; i < items.length; i++) ...[
-                    items[i],
-                    if (i < items.length - 1) const SizedBox(height: 10),
-                  ],
-                ],
-              );
-            },
+          const _HowRow(
+            numLabel: '2',
+            title: 'Sync Local Copies',
+            desc: 'Everyone already owns the file? Zero streaming bandwidth.',
+            accent: SwColors.success,
+          ),
+          const SizedBox(height: 12),
+          const _HowRow(
+            numLabel: '3',
+            title: 'Watch a Link or YouTube',
+            desc: 'Paste a direct MP4/HLS link or YouTube URL.',
+            accent: SwColors.textSecondary,
           ),
         ],
       ),
@@ -1007,66 +989,67 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _ModeMiniTile extends StatelessWidget {
-  const _ModeMiniTile({
-    required this.icon,
-    required this.color,
+class _HowRow extends StatelessWidget {
+  const _HowRow({
+    required this.numLabel,
     required this.title,
     required this.desc,
+    required this.accent,
   });
 
-  final IconData icon;
-  final Color color;
+  final String numLabel;
   final String title;
   final String desc;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: SwColors.canvas.withAlpha(140),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: SwColors.border),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(7),
-            decoration: BoxDecoration(
-              color: color.withAlpha(30),
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Icon(icon, size: 17, color: color),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            color: accent.withAlpha(28),
+            borderRadius: BorderRadius.circular(7),
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: SwColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  desc,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: SwColors.textSecondary,
-                    height: 1.3,
-                  ),
-                ),
-              ],
+          alignment: Alignment.center,
+          child: Text(
+            numLabel,
+            style: TextStyle(
+              color: accent,
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
             ),
           ),
-        ],
-      ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: SwColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                desc,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: SwColors.textSecondary,
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

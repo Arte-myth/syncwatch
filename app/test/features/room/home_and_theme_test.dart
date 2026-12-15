@@ -9,7 +9,7 @@ import 'package:syncwatch/features/room/presentation/settings_sheet.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('HomeScreen renders redesigned join, host, and modes cards',
+  testWidgets('HomeScreen renders redesigned theater join, host, and guide UI',
       (tester) async {
     SharedPreferences.setMockInitialValues({
       'sw_first_run_accepted': true,
@@ -25,21 +25,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('SyncWatch'), findsOneWidget);
-    expect(find.text('Join a Watch Party'), findsOneWidget);
-    expect(find.text('Host a New Room'), findsOneWidget);
-    expect(find.text('3 WAYS TO WATCH TOGETHER'), findsOneWidget);
-    expect(find.text('Share Your File'), findsOneWidget);
-    expect(find.text('Local File Match'), findsOneWidget);
-    expect(find.text('Link or YouTube'), findsOneWidget);
+    expect(find.text('Join a Room'), findsOneWidget);
+    expect(find.text('Host a Watch Party'), findsOneWidget);
+    expect(find.text('WAYS TO WATCH'), findsOneWidget);
+    expect(find.text('Solo Player'), findsOneWidget);
   });
 
   testWidgets('SettingsSheet switches live AppThemePreset', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    AppTheme.themeNotifier.value = AppThemePreset.violet;
+    AppTheme.themeNotifier.value = AppThemePreset.amber;
 
     var latest = const UserSettings(
       displayName: 'Viewer',
-      avatarColor: '#7C6BFF',
+      avatarColor: '#F59E0B',
       serverUrl: 'http://127.0.0.1:3000',
     );
 
@@ -55,12 +53,13 @@ void main() {
       ),
     );
 
-    final crimson = find.text('Cinema Crimson');
-    await tester.scrollUntilVisible(crimson, 150);
-    await tester.tap(crimson);
+    await tester.tap(find.byKey(const Key('settings_tab_appearanceAndChat')));
     await tester.pumpAndSettle();
 
-    expect(latest.themePreset, AppThemePreset.crimson);
-    expect(AppTheme.themeNotifier.value, AppThemePreset.crimson);
+    await tester.tap(find.text('Theater Scarlet'));
+    await tester.pumpAndSettle();
+
+    expect(latest.themePreset, AppThemePreset.scarlet);
+    expect(AppTheme.themeNotifier.value, AppThemePreset.scarlet);
   });
 }

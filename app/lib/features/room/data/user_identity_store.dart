@@ -22,7 +22,7 @@ class UserSettings {
     this.ytDlpNoticeAccepted = false,
     this.floatingChatOpacity = 0.72,
     this.floatingChatCorner = FloatingChatCorner.bottomLeft,
-    this.themePreset = AppThemePreset.violet,
+    this.themePreset = AppThemePreset.amber,
   });
 
   final String displayName;
@@ -96,21 +96,35 @@ class UserIdentityStore {
   static const _kFloatCorner = 'sw_float_corner';
   static const _kThemePreset = 'sw_theme_preset';
 
+  /// Strictly non-blue, non-purple, non-pink warm & natural avatar swatches.
   static const avatarPalette = [
-    '#7C6BFF',
-    '#FF4D6D',
-    '#00D2FF',
-    '#FFB347',
-    '#2CE5B5',
-    '#B56BFF',
-    '#38BDF8',
-    '#FF6B4A',
+    '#F59E0B', // Amber
+    '#E53935', // Scarlet
+    '#F97316', // Tangerine
+    '#22C55E', // Emerald
+    '#84CC16', // Olive Lime
+    '#EAB308', // Gold
+    '#D97706', // Bronze
+    '#A1A1AA', // Zinc Silver
   ];
+
+  static const _deprecatedColors = {
+    '#6C63FF',
+    '#7C6BFF',
+    '#00BCD4',
+    '#00D2FF',
+    '#E91E63',
+    '#FF4D6D',
+    '#9C27B0',
+    '#B56BFF',
+    '#03A9F4',
+    '#38BDF8',
+  };
 
   static Future<UserSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
     var color = prefs.getString(_kColor);
-    if (color == null || color.isEmpty) {
+    if (color == null || color.isEmpty || _deprecatedColors.contains(color)) {
       color = avatarPalette[Random().nextInt(avatarPalette.length)];
       await prefs.setString(_kColor, color);
     }

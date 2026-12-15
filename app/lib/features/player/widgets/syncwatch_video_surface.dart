@@ -17,7 +17,7 @@ import 'player_sheets.dart';
 
 /// Reusable custom video player surface combining libmpv video output,
 /// gesture/drag-drop handling, auto-hiding controls, buffering/error states,
-/// empty state guidance, and modal sheets for tracks, subtitle styling, and media info.
+/// empty state guidance (without overlapping controls), and modal sheets.
 class SyncWatchVideoSurface extends StatefulWidget {
   const SyncWatchVideoSurface({
     super.key,
@@ -262,8 +262,7 @@ class SyncWatchVideoSurfaceState extends State<SyncWatchVideoSurface> {
 
   @override
   Widget build(BuildContext context) {
-    final externalErr =
-        _externalErrorDismissed ? null : widget.errorMessage;
+    final externalErr = _externalErrorDismissed ? null : widget.errorMessage;
     final displayedError = externalErr ?? _mpvError;
     final cs = Theme.of(context).colorScheme;
 
@@ -309,71 +308,24 @@ class SyncWatchVideoSurfaceState extends State<SyncWatchVideoSurface> {
               },
             ),
 
-            // ── Optional Empty Stage Guidance ─────────────────────────────
-            if (widget.emptyStateWidget != null)
-              StreamBuilder<Duration>(
-                stream: widget.controller.durationStream,
-                initialData: widget.controller.duration,
-                builder: (context, durSnap) {
-                  final dur = durSnap.data ?? Duration.zero;
-                  if (dur > Duration.zero) return const SizedBox.shrink();
+            // ── Either Empty Stage OR Player Controls (never overlapping!) ──
+            StreamBuilder<Duration>(
+              stream: widget.controller.durationStream,
+              initialData: widget.controller.duration,
+              builder: (context, durSnap) {
+                final dur = durSnap.data ?? Duration.zero;
+                if (widget.emptyStateWidget != null && dur <= Duration.zero) {
                   return widget.emptyStateWidget!;
-                },
-              ),
+                }
 
-            // ── Buffering pill ────────────────────────────────────────────
-            StreamBuilder<bool>(
-              stream: widget.controller.bufferingStream,
-              initialData: widget.controller.buffering,
-              builder: (context, snap) {
-                if (snap.data != true) return const SizedBox.shrink();
-                return Center(
-                  child: SwGlassPill(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                    borderColor: cs.primary.withAlpha(110),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.2,
-                            color: cs.primary,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        const Text(
-                          'Buffering...',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-
-            // ── Custom Controls Overlay ───────────────────────────────────
-            StreamBuilder<bool>(
-              stream: widget.controller.playingStream,
-              initialData: widget.controller.playing,
-              builder: (context, playSnap) {
-                return StreamBuilder<Duration>(
-                  stream: widget.controller.positionStream,
-                  initialData: widget.controller.position,
-                  builder: (context, posSnap) {
+                return StreamBuilder<bool>(
+                  stream: widget.controller.playingStream,
+                  initialData: widget.controller.playing,
+                  builder: (context, playSnap) {
                     return StreamBuilder<Duration>(
-                      stream: widget.controller.durationStream,
-                      initialData: widget.controller.duration,
-                      builder: (context, durSnap) {
+                      stream: widget.controller.positionStream,
+                      initialData: widget.controller.position,
+                      builder: (context, posSnap) {
                         return StreamBuilder<Duration>(
                           stream: widget.controller.bufferStream,
                           initialData: widget.controller.buffer,
@@ -392,7 +344,7 @@ class SyncWatchVideoSurfaceState extends State<SyncWatchVideoSurface> {
                                       playing: playSnap.data ?? false,
                                       buffering: widget.controller.buffering,
                                       position: posSnap.data ?? Duration.zero,
-                                      duration: durSnap.data ?? Duration.zero,
+                                      duration: dur,
                                       buffered: bufSnap.data ?? Duration.zero,
                                       rate: rateSnap.data ?? 1.0,
                                       volume: volSnap.data ?? 100.0,
@@ -480,31 +432,70 @@ class SyncWatchVideoSurfaceState extends State<SyncWatchVideoSurface> {
               },
             ),
 
+            // ── Buffering pill ────────────────────────────────────────────
+            StreamBuilder<bool>(
+              stream: widget.controller.bufferingStream,
+              initialData: widget.controller.buffering,
+              builder: (context, snap) {
+                if (snap.data != true) return const SizedBox.shrink();
+                return Center(
+                  child: SwGlassPill(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: cs.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        const Text(
+                          'Buffering...',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+
             // ── Optional banner (e.g. wait-for-everyone or resume prompt) ─
             if (widget.bannerWidget != null)
               Positioned(
-                top: 56,
+                top: 52,
                 left: 16,
                 right: 16,
                 child: widget.bannerWidget!,
               ),
 
-            // ── Error banner (clear of center play/pause controls) ────────
+            // ── Error banner (clear of video controls) ────────────────────
             if (displayedError != null)
               Positioned(
-                top: 56,
+                top: 52,
                 left: 16,
                 right: 16,
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 540),
+                    constraints: const BoxConstraints(maxWidth: 520),
                     child: Material(
-                      color: const Color(0xEB3B1019),
-                      borderRadius: BorderRadius.circular(14),
+                      color: const Color(0xEB2A1215),
+                      borderRadius: BorderRadius.circular(12),
                       elevation: 6,
                       child: Container(
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: SwColors.danger.withAlpha(140),
                           ),
@@ -519,7 +510,7 @@ class SyncWatchVideoSurfaceState extends State<SyncWatchVideoSurface> {
                             const Icon(
                               Icons.error_outline_rounded,
                               color: SwColors.danger,
-                              size: 20,
+                              size: 18,
                             ),
                             const SizedBox(width: 10),
                             Flexible(

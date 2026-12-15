@@ -49,7 +49,6 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
   double? _hudProgress;
   Timer? _hudTimer;
 
-  // Vertical swipe tracking
   double? _startY;
   double? _startX;
   double _startValue = 0.5;
@@ -69,7 +68,7 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
       _hudLabel = label;
       _hudProgress = progress;
     });
-    _hudTimer = Timer(const Duration(milliseconds: 950), () {
+    _hudTimer = Timer(const Duration(milliseconds: 900), () {
       if (mounted) {
         setState(() {
           _hudLabel = null;
@@ -195,24 +194,24 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
                   child: widget.child,
                 ),
                 AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 160),
+                  duration: const Duration(milliseconds: 150),
                   child: _hudLabel == null
                       ? const SizedBox.shrink()
                       : Center(
                           key: ValueKey(_hudLabel),
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(14),
                             child: BackdropFilter(
-                              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                               child: Container(
-                                width: _hudProgress != null ? 170 : null,
+                                width: _hudProgress != null ? 168 : null,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 18,
                                   vertical: 12,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xC8121522),
-                                  borderRadius: BorderRadius.circular(16),
+                                  color: const Color(0xD8141416),
+                                  borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
                                     color: SwColors.borderStrong,
                                   ),
@@ -227,7 +226,7 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
                                           Icon(
                                             _hudIcon,
                                             color: cs.primary,
-                                            size: 22,
+                                            size: 20,
                                           ),
                                           const SizedBox(width: 8),
                                         ],
@@ -235,7 +234,7 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
                                           _hudLabel!,
                                           style: const TextStyle(
                                             color: Colors.white,
-                                            fontSize: 16,
+                                            fontSize: 15,
                                             fontWeight: FontWeight.w700,
                                             fontFeatures: [
                                               FontFeature.tabularFigures(),
@@ -250,7 +249,7 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
                                         borderRadius: BorderRadius.circular(99),
                                         child: LinearProgressIndicator(
                                           value: _hudProgress,
-                                          minHeight: 5,
+                                          minHeight: 4,
                                           backgroundColor: Colors.white12,
                                           color: cs.primary,
                                         ),
@@ -265,7 +264,7 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
                 ),
                 if (_draggingFiles)
                   Container(
-                    color: Colors.black.withAlpha(165),
+                    color: Colors.black.withAlpha(175),
                     alignment: Alignment.center,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -274,21 +273,15 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
                       ),
                       decoration: BoxDecoration(
                         color: SwColors.surfaceElevated,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: cs.primary, width: 2),
-                        boxShadow: [
-                          BoxShadow(
-                            color: cs.primary.withAlpha(80),
-                            blurRadius: 28,
-                          ),
-                        ],
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
                             Icons.file_upload_outlined,
-                            size: 36,
+                            size: 34,
                             color: cs.primary,
                           ),
                           const SizedBox(height: 10),
@@ -296,7 +289,7 @@ class _PlayerGestureLayerState extends State<PlayerGestureLayer> {
                             'Drop video or subtitle file to load',
                             style: TextStyle(
                               color: Colors.white,
-                              fontSize: 16,
+                              fontSize: 15,
                               fontWeight: FontWeight.w600,
                             ),
                           ),

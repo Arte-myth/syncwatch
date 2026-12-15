@@ -4,61 +4,35 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_theme.dart';
 
-/// Elevated dark glass/gradient card used across SyncWatch screens.
+/// Matte dark studio card with subtle hairline border and optional hover/tap.
 class SwSurfaceCard extends StatelessWidget {
   const SwSurfaceCard({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(20),
-    this.borderRadius = 20,
-    this.accentBorder,
-    this.glowColor,
+    this.borderRadius = 14,
+    this.backgroundColor,
+    this.borderColor,
     this.onTap,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double borderRadius;
-  final Color? accentBorder;
-  final Color? glowColor;
+  final Color? backgroundColor;
+  final Color? borderColor;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final border = Border.all(
-      color: accentBorder ?? SwColors.border,
-      width: accentBorder != null ? 1.2 : 1,
-    );
-
-    final box = DecoratedBox(
+    final box = Container(
       decoration: BoxDecoration(
+        color: backgroundColor ?? SwColors.surface,
         borderRadius: BorderRadius.circular(borderRadius),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF151825),
-            Color(0xFF10121B),
-          ],
-        ),
-        border: border,
-        boxShadow: [
-          if (glowColor != null)
-            BoxShadow(
-              color: glowColor!,
-              blurRadius: 28,
-              spreadRadius: -8,
-              offset: const Offset(0, 10),
-            )
-          else
-            const BoxShadow(
-              color: Color(0x55000000),
-              blurRadius: 20,
-              offset: Offset(0, 8),
-            ),
-        ],
+        border: Border.all(color: borderColor ?? SwColors.border),
       ),
-      child: Padding(padding: padding, child: child),
+      padding: padding,
+      child: child,
     );
 
     if (onTap == null) return box;
@@ -66,6 +40,7 @@ class SwSurfaceCard extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(borderRadius),
+        hoverColor: Colors.white.withAlpha(8),
         onTap: onTap,
         child: box,
       ),
@@ -73,7 +48,7 @@ class SwSurfaceCard extends StatelessWidget {
   }
 }
 
-/// Frosted glass pill container for overlays, status tags, and badges.
+/// Neutral translucent pill container for status badges and overlays.
 class SwGlassPill extends StatelessWidget {
   const SwGlassPill({
     super.key,
@@ -82,7 +57,7 @@ class SwGlassPill extends StatelessWidget {
     this.color,
     this.borderColor,
     this.onTap,
-    this.blur = 10,
+    this.blur = 8,
   });
 
   final Widget child;
@@ -101,7 +76,7 @@ class SwGlassPill extends StatelessWidget {
         child: Container(
           padding: padding,
           decoration: BoxDecoration(
-            color: color ?? const Color(0xB8141724),
+            color: color ?? const Color(0xCC16161A),
             borderRadius: BorderRadius.circular(999),
             border: Border.all(color: borderColor ?? SwColors.borderStrong),
           ),
@@ -122,7 +97,7 @@ class SwGlassPill extends StatelessWidget {
   }
 }
 
-/// Pulsing live indicator dot used for room sync status and speaking rings.
+/// Subtle live indicator dot used for sync connection and voice state.
 class SwPulseDot extends StatefulWidget {
   const SwPulseDot({
     super.key,
@@ -175,20 +150,13 @@ class _SwPulseDotState extends State<SwPulseDot>
     return AnimatedBuilder(
       animation: _ctrl,
       builder: (_, __) {
-        final glow = widget.pulse ? (0.3 + _ctrl.value * 0.5) : 0.25;
+        final alpha = widget.pulse ? (130 + (_ctrl.value * 125).round()) : 160;
         return Container(
           width: widget.size,
           height: widget.size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: widget.color,
-            boxShadow: [
-              BoxShadow(
-                color: widget.color.withAlpha((glow * 255).round()),
-                blurRadius: widget.size * 1.4,
-                spreadRadius: widget.size * 0.2,
-              ),
-            ],
+            color: widget.color.withAlpha(alpha),
           ),
         );
       },
@@ -196,13 +164,13 @@ class _SwPulseDotState extends State<SwPulseDot>
   }
 }
 
-/// Staggered entrance animation (fade + slight upward slide).
+/// Staggered entrance animation (fade + subtle slide).
 class SwEntrance extends StatelessWidget {
   const SwEntrance({
     super.key,
     required this.child,
     this.delayMs = 0,
-    this.offsetY = 16,
+    this.offsetY = 12,
   });
 
   final Widget child;
@@ -213,12 +181,12 @@ class SwEntrance extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 340 + delayMs),
+      duration: Duration(milliseconds: 280 + delayMs),
       curve: Curves.easeOutCubic,
       builder: (context, t, _) {
         final delayed = delayMs == 0
             ? t
-            : ((t * (340 + delayMs) - delayMs) / 340).clamp(0.0, 1.0);
+            : ((t * (280 + delayMs) - delayMs) / 280).clamp(0.0, 1.0);
         final eased = Curves.easeOutCubic.transform(delayed);
         return Opacity(
           opacity: eased,
@@ -232,7 +200,7 @@ class SwEntrance extends StatelessWidget {
   }
 }
 
-/// Section header with icon badge + optional subtitle for approachable settings.
+/// Section header with crisp icon badge and plain-English subtitle.
 class SwSectionHeader extends StatelessWidget {
   const SwSectionHeader({
     super.key,
@@ -257,9 +225,9 @@ class SwSectionHeader extends StatelessWidget {
           width: 34,
           height: 34,
           decoration: BoxDecoration(
-            color: c.withAlpha(32),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: c.withAlpha(80)),
+            color: c.withAlpha(26),
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: c.withAlpha(64)),
           ),
           child: Icon(icon, size: 18, color: c),
         ),
@@ -272,7 +240,7 @@ class SwSectionHeader extends StatelessWidget {
                 title,
                 style: const TextStyle(
                   fontSize: 15,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: SwColors.textPrimary,
                 ),
               ),
@@ -295,7 +263,7 @@ class SwSectionHeader extends StatelessWidget {
   }
 }
 
-/// Brand mark widget for SyncWatch.
+/// Minimal cinema-grade SyncWatch mark (strictly neutral + current accent).
 class SwBrandLogo extends StatelessWidget {
   const SwBrandLogo({super.key, this.size = 34});
 
@@ -308,23 +276,12 @@ class SwBrandLogo extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.28),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [cs.primary, cs.secondary],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: cs.primary.withAlpha(90),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: cs.primary,
+        borderRadius: BorderRadius.circular(size * 0.25),
       ),
       child: Icon(
         Icons.play_arrow_rounded,
-        color: Colors.white,
+        color: cs.onPrimary,
         size: size * 0.65,
       ),
     );

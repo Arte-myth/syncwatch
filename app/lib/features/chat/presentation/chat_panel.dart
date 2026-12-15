@@ -18,7 +18,7 @@ enum ChatLayoutMode {
   floatingFade,
 }
 
-Color parseHexColor(String hex, [Color fallback = const Color(0xFF7C6BFF)]) {
+Color parseHexColor(String hex, [Color fallback = const Color(0xFFF59E0B)]) {
   final cleaned = hex.replaceFirst('#', '');
   if (cleaned.length != 6) return fallback;
   final val = int.tryParse('FF$cleaned', radix: 16);
@@ -91,7 +91,7 @@ class _ChatPanelState extends State<ChatPanel> {
         if (_scrollCtrl.hasClients) {
           _scrollCtrl.animateTo(
             _scrollCtrl.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 220),
+            duration: const Duration(milliseconds: 200),
             curve: Curves.easeOutCubic,
           );
         }
@@ -172,25 +172,25 @@ class _ChatPanelState extends State<ChatPanel> {
       child: Column(
         children: [
           Container(
-            height: 44,
+            height: 42,
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: const BoxDecoration(
-              color: Color(0xFF0D0F18),
+              color: SwColors.bar,
               border: Border(bottom: BorderSide(color: SwColors.border)),
             ),
             child: Row(
               children: [
-                Icon(
-                  Icons.forum_outlined,
-                  size: 16,
-                  color: cs.primary,
+                const Icon(
+                  Icons.chat_bubble_outline_rounded,
+                  size: 15,
+                  color: SwColors.textSecondary,
                 ),
                 const SizedBox(width: 8),
                 const Text(
                   'Room Chat',
                   style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
                     color: SwColors.textPrimary,
                   ),
                 ),
@@ -247,7 +247,7 @@ class _ChatPanelState extends State<ChatPanel> {
                   for (final emoji in _reactionEmojis)
                     Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 2,
+                        horizontal: 3,
                         vertical: 4,
                       ),
                       child: InkWell(
@@ -276,39 +276,22 @@ class _ChatPanelState extends State<ChatPanel> {
 
   Widget _buildMessageList() {
     if (widget.messages.isEmpty) {
-      return Center(
+      return const Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: SwColors.surfaceElevated,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: SwColors.border),
-                ),
-                child: const Icon(
-                  Icons.chat_bubble_outline_rounded,
-                  size: 22,
-                  color: SwColors.textMuted,
-                ),
+              Icon(
+                Icons.chat_bubble_outline_rounded,
+                size: 24,
+                color: SwColors.textMuted,
               ),
-              const SizedBox(height: 10),
-              const Text(
-                'No messages yet',
-                style: TextStyle(
-                  color: SwColors.textSecondary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 3),
-              const Text(
+              SizedBox(height: 8),
+              Text(
                 'Messages live only for this session.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: SwColors.textMuted, fontSize: 11.5),
+                style: TextStyle(color: SwColors.textMuted, fontSize: 12),
               ),
             ],
           ),
@@ -330,7 +313,7 @@ class _ChatPanelState extends State<ChatPanel> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(10),
+                  color: SwColors.surfaceElevated,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
@@ -351,22 +334,22 @@ class _ChatPanelState extends State<ChatPanel> {
         return TweenAnimationBuilder<double>(
           key: ValueKey(m.id),
           tween: Tween(begin: 0, end: 1),
-          duration: const Duration(milliseconds: 180),
+          duration: const Duration(milliseconds: 160),
           curve: Curves.easeOutCubic,
           builder: (context, t, child) => Opacity(
             opacity: t,
             child: Transform.translate(
-              offset: Offset(0, 6 * (1 - t)),
+              offset: Offset(0, 5 * (1 - t)),
               child: child,
             ),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3.5),
+            padding: const EdgeInsets.symmetric(vertical: 3),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(
-                color: SwColors.surfaceElevated.withAlpha(170),
-                borderRadius: BorderRadius.circular(12),
+                color: SwColors.surfaceElevated,
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: SwColors.border),
               ),
               child: Row(
@@ -374,8 +357,8 @@ class _ChatPanelState extends State<ChatPanel> {
                 children: [
                   Container(
                     margin: const EdgeInsets.only(top: 5),
-                    width: 7,
-                    height: 7,
+                    width: 6,
+                    height: 6,
                     decoration: BoxDecoration(
                       color: senderColor,
                       shape: BoxShape.circle,
@@ -435,19 +418,19 @@ class _ChatPanelState extends State<ChatPanel> {
                   isDense: true,
                   fillColor: SwColors.inputFill,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(10),
                     borderSide: const BorderSide(color: SwColors.border),
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(10),
                     borderSide: const BorderSide(color: SwColors.border),
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(color: cs.primary, width: 1.4),
                   ),
                   contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
+                    horizontal: 12,
                     vertical: 10,
                   ),
                 ),
@@ -455,10 +438,10 @@ class _ChatPanelState extends State<ChatPanel> {
             ),
             const SizedBox(width: 6),
             IconButton(
-              icon: const Icon(Icons.send, size: 19),
+              icon: const Icon(Icons.send, size: 18),
               style: IconButton.styleFrom(
                 backgroundColor: cs.primary,
-                foregroundColor: Colors.white,
+                foregroundColor: cs.onPrimary,
                 minimumSize: const Size(42, 42),
               ),
               tooltip: 'Send message',
@@ -483,7 +466,6 @@ class _ChatPanelState extends State<ChatPanel> {
       FloatingChatCorner.bottomRight => Alignment.bottomRight,
     };
 
-    // Keep messages sent within the last 5 s (or last 5 if composer is open)
     final visibleMsgs = widget.messages.where((m) {
       if (_floatingComposerOpen) return true;
       return (_nowMs - m.sentAtMs) <= 5000;
@@ -504,11 +486,10 @@ class _ChatPanelState extends State<ChatPanel> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (recentSlice.isNotEmpty)
-                // Tap-through when idle (composer closed) so video controls stay usable
                 IgnorePointer(
                   ignoring: !_floatingComposerOpen,
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(12),
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                       child: Container(
@@ -519,7 +500,7 @@ class _ChatPanelState extends State<ChatPanel> {
                                 .round()
                                 .clamp(40, 230),
                           ),
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: Colors.white12),
                         ),
                         child: Column(
@@ -553,8 +534,8 @@ class _ChatPanelState extends State<ChatPanel> {
                 Container(
                   margin: const EdgeInsets.only(top: 6),
                   decoration: BoxDecoration(
-                    color: const Color(0xE011131C),
-                    borderRadius: BorderRadius.circular(14),
+                    color: SwColors.surface,
+                    borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: SwColors.borderStrong),
                   ),
                   child: _buildComposer(cs),
