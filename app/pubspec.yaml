@@ -1,6 +1,6 @@
 name: syncwatch
 description: "SyncWatch – cross-platform synchronized watch-party app"
-version: 0.1.0+1
+version: 0.1.1+2
 publish_to: none
 
 environment:

@@ -134,6 +134,7 @@ class PlayerControlsOverlay extends StatelessWidget {
                     onToggleChat: onToggleChat,
                     onResetZoom: onResetZoom,
                     onLeaveRoom: onLeaveRoom,
+                    isRoomMode: isRoomMode,
                     unreadChatCount: unreadChatCount,
                     onInteraction: onUserInteraction,
                   ),
@@ -262,6 +263,7 @@ class _TopBar extends StatelessWidget {
     required this.onToggleChat,
     required this.onResetZoom,
     this.onLeaveRoom,
+    required this.isRoomMode,
     required this.unreadChatCount,
     required this.onInteraction,
   });
@@ -274,6 +276,7 @@ class _TopBar extends StatelessWidget {
   final VoidCallback? onToggleChat;
   final VoidCallback? onResetZoom;
   final VoidCallback? onLeaveRoom;
+  final bool isRoomMode;
   final int unreadChatCount;
   final VoidCallback onInteraction;
 
@@ -359,7 +362,7 @@ class _TopBar extends StatelessWidget {
           if (onLeaveRoom != null)
             IconButton(
               icon: const Icon(Icons.logout_rounded, color: SwColors.danger),
-              tooltip: 'Leave room',
+              tooltip: isRoomMode ? 'Leave room' : 'Leave player',
               onPressed: () {
                 onInteraction();
                 onLeaveRoom!();

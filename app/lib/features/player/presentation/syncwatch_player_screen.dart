@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
@@ -192,6 +193,24 @@ class _SyncWatchPlayerScreenState extends ConsumerState<SyncWatchPlayerScreen>
     }
   }
 
+  Future<void> _exitSoloPlayer() async {
+    if (_uiState.isFullscreen) {
+      _applySystemFullscreen(false);
+    }
+    final key = _currentFileKey;
+    final c = ref.read(playerControllerProvider);
+    if (key != null && _resumeStore != null) {
+      await _resumeStore!.savePosition(key, c.position, c.duration);
+    }
+    await c.stop();
+    if (!mounted) return;
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      context.go('/');
+    }
+  }
+
   void _toggleFullscreen() {
     final next = !_uiState.isFullscreen;
     _applySystemFullscreen(next);
@@ -303,10 +322,13 @@ class _SyncWatchPlayerScreenState extends ConsumerState<SyncWatchPlayerScreen>
     final cs = Theme.of(context).colorScheme;
 
     return PopScope(
-      canPop: !_uiState.isFullscreen,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _uiState.isFullscreen) {
+        if (didPop) return;
+        if (_uiState.isFullscreen) {
           _toggleFullscreen();
+        } else {
+          _exitSoloPlayer();
         }
       },
       child: KeyboardListener(
@@ -325,20 +347,21 @@ class _SyncWatchPlayerScreenState extends ConsumerState<SyncWatchPlayerScreen>
             onOpenFile: _pickVideoFile,
             onFilesDropped: _handleDroppedFiles,
             onEnterPip: Platform.isAndroid ? _enterPip : null,
+            onLeaveRoom: _exitSoloPlayer,
             errorMessage: _errorMessage,
             emptyStateWidget: _currentTitle == null
                 ? Stack(
                     children: [
-                      if (Navigator.of(context).canPop())
-                        Positioned(
-                          top: 12,
-                          left: 12,
-                          child: IconButton(
-                            tooltip: 'Back',
-                            icon: const Icon(Icons.arrow_back_rounded),
-                            onPressed: () => Navigator.of(context).pop(),
-                          ),
+                      Positioned(
+                        top: 12,
+                        left: 12,
+                        child: OutlinedButton.icon(
+                          key: const Key('solo_leave_button'),
+                          onPressed: _exitSoloPlayer,
+                          icon: const Icon(Icons.arrow_back_rounded, size: 17),
+                          label: const Text('Leave'),
                         ),
+                      ),
                       Center(
                         child: Padding(
                           padding: const EdgeInsets.all(24),

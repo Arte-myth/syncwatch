@@ -2,7 +2,7 @@
 ; Requires: flutter build windows --release AND MicrosoftEdgeWebview2Setup.exe in this directory.
 
 #define MyAppName "SyncWatch"
-#define MyAppVersion "0.1.0"
+#define MyAppVersion "0.1.1"
 #define MyAppPublisher "SyncWatch Contributors"
 #define MyAppURL "https://github.com/Arte-myth/syncwatch"
 #define MyAppExeName "syncwatch.exe"

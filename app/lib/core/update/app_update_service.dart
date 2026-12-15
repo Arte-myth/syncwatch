@@ -34,7 +34,7 @@ class UpdateCheckResult {
 class AppUpdateService {
   AppUpdateService._();
 
-  static const String currentVersion = '0.1.0';
+  static const String currentVersion = '0.1.1';
   static const String repoOwner = 'Arte-myth';
   static const String repoName = 'syncwatch';
   static const MethodChannel _androidUpdaterChannel =
