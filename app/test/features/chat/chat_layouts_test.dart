@@ -153,4 +153,62 @@ void main() {
     expect(sent, ['First message', 'Second message']);
     expect(tester.widget<TextField>(fieldFinder).focusNode?.hasFocus, isTrue);
   });
+
+  testWidgets('ChatPanel auto-scrolls to newest message even when list mutates in place', (
+    WidgetTester tester,
+  ) async {
+    final mutableList = List<ChatMessageModel>.generate(
+      25,
+      (i) => ChatMessageModel(
+        id: 'm$i',
+        system: false,
+        senderId: 'u1',
+        senderName: 'Alice',
+        senderColor: '#F59E0B',
+        text: 'Message line $i',
+        sentAtMs: 1000 + i,
+      ),
+    );
+
+    late StateSetter outerSetState;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 360,
+            child: StatefulBuilder(
+              builder: (context, setState) {
+                outerSetState = setState;
+                return ChatPanel(
+                  layoutMode: ChatLayoutMode.docked,
+                  messages: mutableList,
+                  typingNames: const [],
+                  onSendMessage: (_) {},
+                  onTypingChanged: (_) {},
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    outerSetState(() {
+      mutableList.add(
+        const ChatMessageModel(
+          id: 'm25',
+          system: false,
+          senderId: 'u2',
+          senderName: 'Bob',
+          senderColor: '#22C55E',
+          text: 'Brand newest message',
+          sentAtMs: 2000,
+        ),
+      );
+    });
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Brand newest message'), findsOneWidget);
+  });
 }

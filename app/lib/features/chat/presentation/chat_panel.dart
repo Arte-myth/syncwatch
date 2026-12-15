@@ -72,12 +72,24 @@ class _ChatPanelState extends State<ChatPanel> {
   bool _isTyping = false;
   bool _floatingComposerOpen = false;
   int _nowMs = DateTime.now().millisecondsSinceEpoch;
+  int _lastMessageCount = 0;
+  String? _lastMessageId;
 
   static const _reactionEmojis = ['👍', '😂', '😮', '❤️', '🔥'];
 
   @override
   void initState() {
     super.initState();
+    _lastMessageCount = widget.messages.length;
+    _lastMessageId =
+        widget.messages.isNotEmpty ? widget.messages.last.id : null;
+    if (widget.messages.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scrollCtrl.hasClients) {
+          _scrollCtrl.jumpTo(_scrollCtrl.position.maxScrollExtent);
+        }
+      });
+    }
     _fadeSweepTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (widget.layoutMode == ChatLayoutMode.floatingFade && mounted) {
         setState(() => _nowMs = DateTime.now().millisecondsSinceEpoch);
@@ -85,19 +97,27 @@ class _ChatPanelState extends State<ChatPanel> {
     });
   }
 
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollCtrl.hasClients) return;
+      _scrollCtrl.animateTo(
+        _scrollCtrl.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
   @override
   void didUpdateWidget(ChatPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.messages.length != oldWidget.messages.length) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scrollCtrl.hasClients) {
-          _scrollCtrl.animateTo(
-            _scrollCtrl.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-          );
-        }
-      });
+    final latestId =
+        widget.messages.isNotEmpty ? widget.messages.last.id : null;
+    if (widget.messages.length != _lastMessageCount ||
+        latestId != _lastMessageId) {
+      _lastMessageCount = widget.messages.length;
+      _lastMessageId = latestId;
+      _scrollToBottom();
     }
   }
 

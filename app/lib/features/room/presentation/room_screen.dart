@@ -83,7 +83,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
   bool _waitForEveryone = true;
   PlaybackStateModel _playbackState = const PlaybackStateModel();
   List<MemberInfo> _members = const [];
-  final List<ChatMessageModel> _messages = [];
+  List<ChatMessageModel> _messages = const [];
   final Map<String, String> _typingUsers = {};
   final List<String> _floatingReactions = [];
 
@@ -904,8 +904,9 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
       case 'chat':
         final chat = ChatMessageModel.fromJson(msg);
         setState(() {
-          _messages.add(chat);
-          if (_messages.length > 250) _messages.removeAt(0);
+          final next = [..._messages, chat];
+          if (next.length > 250) next.removeAt(0);
+          _messages = next;
           final chatHidden = _uiState.isFullscreen
               ? !_showFloatingChat
               : (!_showDockedChat || _sideTab != 0);
