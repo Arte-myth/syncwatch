@@ -42,6 +42,7 @@ class PlayerControlsOverlay extends StatelessWidget {
     this.onEnterPip,
     this.onToggleChat,
     this.onResetZoom,
+    this.onLeaveRoom,
     this.isRoomMode = false,
     this.unreadChatCount = 0,
   });
@@ -76,6 +77,7 @@ class PlayerControlsOverlay extends StatelessWidget {
   final VoidCallback? onEnterPip;
   final VoidCallback? onToggleChat;
   final VoidCallback? onResetZoom;
+  final VoidCallback? onLeaveRoom;
   final bool isRoomMode;
   final int unreadChatCount;
 
@@ -131,6 +133,7 @@ class PlayerControlsOverlay extends StatelessWidget {
                     onEnterPip: onEnterPip,
                     onToggleChat: onToggleChat,
                     onResetZoom: onResetZoom,
+                    onLeaveRoom: onLeaveRoom,
                     unreadChatCount: unreadChatCount,
                     onInteraction: onUserInteraction,
                   ),
@@ -258,6 +261,7 @@ class _TopBar extends StatelessWidget {
     required this.onEnterPip,
     required this.onToggleChat,
     required this.onResetZoom,
+    this.onLeaveRoom,
     required this.unreadChatCount,
     required this.onInteraction,
   });
@@ -269,6 +273,7 @@ class _TopBar extends StatelessWidget {
   final VoidCallback? onEnterPip;
   final VoidCallback? onToggleChat;
   final VoidCallback? onResetZoom;
+  final VoidCallback? onLeaveRoom;
   final int unreadChatCount;
   final VoidCallback onInteraction;
 
@@ -351,6 +356,15 @@ class _TopBar extends StatelessWidget {
               onOpenMediaInfo();
             },
           ),
+          if (onLeaveRoom != null)
+            IconButton(
+              icon: const Icon(Icons.logout_rounded, color: SwColors.danger),
+              tooltip: 'Leave room',
+              onPressed: () {
+                onInteraction();
+                onLeaveRoom!();
+              },
+            ),
         ],
       ),
     );

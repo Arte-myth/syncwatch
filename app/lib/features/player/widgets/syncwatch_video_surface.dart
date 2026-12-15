@@ -34,6 +34,7 @@ class SyncWatchVideoSurface extends StatefulWidget {
     this.onSyncRate,
     this.onEnterPip,
     this.onToggleChat,
+    this.onLeaveRoom,
     this.canControlPlayback = true,
     this.isRoomMode = false,
     this.unreadChatCount = 0,
@@ -56,6 +57,7 @@ class SyncWatchVideoSurface extends StatefulWidget {
   final ValueChanged<double>? onSyncRate;
   final VoidCallback? onEnterPip;
   final VoidCallback? onToggleChat;
+  final VoidCallback? onLeaveRoom;
   final bool canControlPlayback;
   final bool isRoomMode;
   final int unreadChatCount;
@@ -414,6 +416,7 @@ class SyncWatchVideoSurfaceState extends State<SyncWatchVideoSurface> {
                                           widget.onToggleFullscreen,
                                       onEnterPip: widget.onEnterPip,
                                       onToggleChat: widget.onToggleChat,
+                                      onLeaveRoom: widget.onLeaveRoom,
                                       onResetZoom: () =>
                                           widget.onUiStateChanged(
                                         widget.uiState.copyWith(zoomScale: 1.0),

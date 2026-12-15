@@ -117,4 +117,40 @@ void main() {
     await tester.tap(find.byTooltip('Hide chat (C)'));
     expect(hideCalled, isTrue);
   });
+
+  testWidgets('ChatPanel keeps focus in composer after sending via Send button or Enter', (
+    WidgetTester tester,
+  ) async {
+    final sent = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChatPanel(
+            layoutMode: ChatLayoutMode.docked,
+            messages: const [],
+            typingNames: const [],
+            onSendMessage: sent.add,
+            onTypingChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    final fieldFinder = find.byType(TextField);
+    await tester.tap(fieldFinder);
+    await tester.pump();
+    expect(tester.widget<TextField>(fieldFinder).focusNode?.hasFocus, isTrue);
+
+    await tester.enterText(fieldFinder, 'First message');
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pump();
+    expect(sent, ['First message']);
+    expect(tester.widget<TextField>(fieldFinder).focusNode?.hasFocus, isTrue);
+
+    await tester.enterText(fieldFinder, 'Second message');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump();
+    expect(sent, ['First message', 'Second message']);
+    expect(tester.widget<TextField>(fieldFinder).focusNode?.hasFocus, isTrue);
+  });
 }

@@ -64,6 +64,8 @@ class ChatPanel extends StatefulWidget {
 class _ChatPanelState extends State<ChatPanel> {
   final _textCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
+  final _composerFocusNode = FocusNode();
+  final _sendBtnFocusNode = FocusNode(canRequestFocus: false);
   final List<DateTime> _recentSends = [];
   Timer? _typingIdleTimer;
   Timer? _fadeSweepTimer;
@@ -105,6 +107,8 @@ class _ChatPanelState extends State<ChatPanel> {
     _fadeSweepTimer?.cancel();
     _textCtrl.dispose();
     _scrollCtrl.dispose();
+    _composerFocusNode.dispose();
+    _sendBtnFocusNode.dispose();
     super.dispose();
   }
 
@@ -145,6 +149,10 @@ class _ChatPanelState extends State<ChatPanel> {
       _isTyping = false;
       widget.onTypingChanged(false);
     }
+    _composerFocusNode.requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _composerFocusNode.requestFocus();
+    });
   }
 
   @override
@@ -408,7 +416,10 @@ class _ChatPanelState extends State<ChatPanel> {
             Expanded(
               child: TextField(
                 controller: _textCtrl,
+                focusNode: _composerFocusNode,
                 maxLength: 500,
+                textInputAction: TextInputAction.send,
+                onEditingComplete: () {},
                 onChanged: _handleTextChanged,
                 onSubmitted: (_) => _submit(),
                 style: const TextStyle(fontSize: 13),
@@ -438,6 +449,7 @@ class _ChatPanelState extends State<ChatPanel> {
             ),
             const SizedBox(width: 6),
             IconButton(
+              focusNode: _sendBtnFocusNode,
               icon: const Icon(Icons.send, size: 18),
               style: IconButton.styleFrom(
                 backgroundColor: cs.primary,

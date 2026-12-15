@@ -956,6 +956,22 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
     super.dispose();
   }
 
+  Future<void> _leaveRoom() async {
+    if (_uiState.isFullscreen) {
+      _applySystemFullscreen(false);
+    }
+    await _clearYouTubeSource();
+    await _p2pManager?.stopAll();
+    await _syncEngine?.dispose();
+    _syncEngine = null;
+    await _voiceCtrl?.leave();
+    await ref.read(playerControllerProvider).stop();
+    await _client?.disconnect();
+    if (mounted) {
+      context.go('/');
+    }
+  }
+
   Future<void> _openRoomSettings() async {
     final cur = _settings ?? await UserIdentityStore.load();
     if (!mounted) return;
@@ -967,6 +983,10 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
         isLocalHost: _isLocalHost,
         controlMode: _controlMode,
         waitForEveryone: _waitForEveryone,
+        onLeaveRoom: () {
+          Navigator.of(ctx).pop();
+          unawaited(_leaveRoom());
+        },
         onSettingsChanged: (next) {
           _syncEngine?.manualOffsetMs = next.manualOffsetMs;
           _voiceCtrl?.updatePreferences(autoDuckEnabled: next.autoDuck);
@@ -1601,6 +1621,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
       onUiStateChanged: (next) => setState(() => _uiState = next),
       onToggleFullscreen: _toggleFullscreen,
       onToggleChat: _toggleChat,
+      onLeaveRoom: _leaveRoom,
       onSyncPlayPause: () => _syncEngine?.togglePlayPause(),
       onSyncSeek: (pos) => _syncEngine?.seekDebounced(pos),
       onSyncSkipSeconds: (delta) => _syncEngine?.skipSeconds(delta),
@@ -1692,9 +1713,14 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
     );
 
     return PopScope(
-      canPop: !_uiState.isFullscreen,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _uiState.isFullscreen) _toggleFullscreen();
+        if (didPop) return;
+        if (_uiState.isFullscreen) {
+          _toggleFullscreen();
+        } else {
+          _leaveRoom();
+        }
       },
       child: Scaffold(
           appBar: _uiState.isFullscreen
@@ -1703,10 +1729,7 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
                   leading: IconButton(
                     tooltip: 'Leave room',
                     icon: const Icon(Icons.arrow_back_rounded),
-                    onPressed: () {
-                      _client?.disconnect();
-                      context.go('/');
-                    },
+                    onPressed: _leaveRoom,
                   ),
                   titleSpacing: 4,
                   title: Row(
@@ -1859,6 +1882,22 @@ class _RoomScreenState extends ConsumerState<RoomScreen> {
                         icon: const Icon(Icons.tune_rounded),
                         tooltip: 'Room & Sync Settings',
                         onPressed: _openRoomSettings,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
+                      child: OutlinedButton.icon(
+                        key: const Key('room_leave_button'),
+                        onPressed: _leaveRoom,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: SwColors.danger,
+                          side: BorderSide(
+                            color: SwColors.danger.withAlpha(110),
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        icon: const Icon(Icons.logout_rounded, size: 17),
+                        label: const Text('Leave'),
                       ),
                     ),
                   ],

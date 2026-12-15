@@ -6,6 +6,7 @@ import '../../../core/player/player_config.dart';
 import '../../../core/protocol/protocol_models.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/sw_widgets.dart';
+import '../../../core/update/app_update_service.dart';
 import '../../chat/presentation/chat_panel.dart';
 import '../data/user_identity_store.dart';
 
@@ -14,6 +15,7 @@ enum SettingsCategory {
   roomControls,
   appearanceAndChat,
   generalAndServer,
+  updates,
   advanced,
 }
 
@@ -30,6 +32,7 @@ class SettingsSheet extends StatefulWidget {
     this.waitForEveryone = true,
     this.onRoomControlModeChanged,
     this.onRoomWaitForEveryoneChanged,
+    this.onLeaveRoom,
   });
 
   final UserSettings initialSettings;
@@ -40,6 +43,7 @@ class SettingsSheet extends StatefulWidget {
   final bool waitForEveryone;
   final ValueChanged<ControlMode>? onRoomControlModeChanged;
   final ValueChanged<bool>? onRoomWaitForEveryoneChanged;
+  final VoidCallback? onLeaveRoom;
 
   @override
   State<SettingsSheet> createState() => _SettingsSheetState();
@@ -54,6 +58,11 @@ class _SettingsSheetState extends State<SettingsSheet> {
   late final TextEditingController _serverCtrl;
   late final TextEditingController _ytDlpPathCtrl;
   bool _showDriftFormula = false;
+  bool _checkingUpdates = false;
+  bool _downloadingUpdate = false;
+  double? _downloadProgress;
+  UpdateCheckResult? _updateResult;
+  String? _updateError;
 
   @override
   void initState() {
@@ -88,6 +97,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
         SettingsCategory.syncAndAudio,
         SettingsCategory.appearanceAndChat,
         if (!widget.isInRoom) SettingsCategory.generalAndServer,
+        SettingsCategory.updates,
         SettingsCategory.advanced,
       ];
 
@@ -105,6 +115,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
             'Profile & Server',
             Icons.dns_outlined,
           ),
+        SettingsCategory.updates => ('Updates', Icons.system_update_rounded),
         SettingsCategory.advanced => ('Advanced', Icons.science_outlined),
       };
 
@@ -192,6 +203,20 @@ class _SettingsSheetState extends State<SettingsSheet> {
                     ),
                   ),
                   const Spacer(),
+                  if (widget.isInRoom && widget.onLeaveRoom != null) ...[
+                    OutlinedButton.icon(
+                      onPressed: widget.onLeaveRoom,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: SwColors.danger,
+                        side: BorderSide(color: SwColors.danger.withAlpha(110)),
+                        minimumSize: const Size(44, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      icon: const Icon(Icons.logout_rounded, size: 15),
+                      label: const Text('Leave Room'),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   const Text(
                     'Auto-saved',
                     style: TextStyle(fontSize: 11.5, color: SwColors.textMuted),
@@ -617,6 +642,177 @@ class _SettingsSheetState extends State<SettingsSheet> {
                   _update(_s.copyWith(serverUrl: v.trim()));
                 }
               },
+            ),
+          ],
+        );
+
+      case SettingsCategory.updates:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SwSectionHeader(
+              icon: Icons.system_update_rounded,
+              title: 'App Updates',
+              subtitle:
+                  'Checks GitHub Releases so everyone stays on the latest build.',
+            ),
+            const SizedBox(height: 16),
+            SwSurfaceCard(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Text(
+                        'Installed Version',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: SwColors.textSecondary,
+                        ),
+                      ),
+                      Spacer(),
+                      Text(
+                        'v${AppUpdateService.currentVersion}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_updateResult != null) ...[
+                    const Divider(height: 20),
+                    if (_updateResult!.errorMessage != null)
+                      Text(
+                        _updateResult!.errorMessage!,
+                        style: const TextStyle(
+                          color: SwColors.warning,
+                          fontSize: 12.5,
+                        ),
+                      )
+                    else if (_updateResult!.hasUpdate) ...[
+                      Text(
+                        'New version available: v${_updateResult!.latestVersion}',
+                        style: TextStyle(
+                          color: cs.primary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      if (_updateResult!.releaseNotes != null &&
+                          _updateResult!.releaseNotes!.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          _updateResult!.releaseNotes!,
+                          style: const TextStyle(
+                            color: SwColors.textSecondary,
+                            fontSize: 12,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ] else
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.check_circle_rounded,
+                            color: SwColors.success,
+                            size: 17,
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            'You are on the latest version.',
+                            style: TextStyle(
+                              color: SwColors.success,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                  if (_updateError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      _updateError!,
+                      style: const TextStyle(
+                        color: SwColors.danger,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                  if (_downloadingUpdate) ...[
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: LinearProgressIndicator(
+                        value: _downloadProgress,
+                        minHeight: 5,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  key: const Key('settings_check_updates_button'),
+                  onPressed: _checkingUpdates || _downloadingUpdate
+                      ? null
+                      : () async {
+                          setState(() {
+                            _checkingUpdates = true;
+                            _updateError = null;
+                          });
+                          final res = await AppUpdateService.checkForUpdate();
+                          if (!mounted) return;
+                          setState(() {
+                            _checkingUpdates = false;
+                            _updateResult = res;
+                          });
+                        },
+                  icon: const Icon(Icons.refresh_rounded, size: 17),
+                  label: Text(
+                    _checkingUpdates ? 'Checking...' : 'Check for Updates',
+                  ),
+                ),
+                if (_updateResult?.hasUpdate == true)
+                  FilledButton.icon(
+                    onPressed: _downloadingUpdate
+                        ? null
+                        : () async {
+                            setState(() {
+                              _downloadingUpdate = true;
+                              _downloadProgress = null;
+                              _updateError = null;
+                            });
+                            final err = await AppUpdateService.installUpdate(
+                              _updateResult!,
+                              onProgress: (p) {
+                                if (mounted) {
+                                  setState(() => _downloadProgress = p);
+                                }
+                              },
+                            );
+                            if (!mounted) return;
+                            setState(() {
+                              _downloadingUpdate = false;
+                              _updateError = err;
+                            });
+                          },
+                    icon: const Icon(Icons.download_rounded, size: 17),
+                    label: Text(
+                      _downloadingUpdate
+                          ? 'Downloading...'
+                          : 'Download & Install',
+                    ),
+                  ),
+              ],
             ),
           ],
         );

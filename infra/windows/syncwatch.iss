@@ -4,7 +4,7 @@
 #define MyAppName "SyncWatch"
 #define MyAppVersion "0.1.0"
 #define MyAppPublisher "SyncWatch Contributors"
-#define MyAppURL "https://github.com/syncwatch/syncwatch"
+#define MyAppURL "https://github.com/Arte-myth/syncwatch"
 #define MyAppExeName "syncwatch.exe"
 
 [Setup]
@@ -26,6 +26,8 @@ WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ChangesAssociations=yes
+CloseApplications=yes
+RestartApplications=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

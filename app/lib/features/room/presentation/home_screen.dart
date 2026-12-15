@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/protocol/protocol_models.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/sw_widgets.dart';
+import '../../../core/update/app_update_service.dart';
 import '../../chat/presentation/chat_panel.dart';
 import '../data/room_client.dart';
 import '../data/user_identity_store.dart';
@@ -38,6 +41,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool? _serverReachable;
   bool _pingingServer = false;
   String? _error;
+  UpdateCheckResult? _updateResult;
+  bool _updateDismissed = false;
+  bool _downloadingUpdate = false;
+  double? _downloadProgress;
 
   @override
   void initState() {
@@ -59,6 +66,36 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (!loaded.firstRunAccepted && mounted) {
       await _showFirstRunNotice(loaded);
+    }
+
+    unawaited(_checkUpdatesSilently());
+  }
+
+  Future<void> _checkUpdatesSilently() async {
+    final res = await AppUpdateService.checkForUpdate();
+    if (!mounted) return;
+    if (res.hasUpdate) {
+      setState(() => _updateResult = res);
+    }
+  }
+
+  Future<void> _installUpdate() async {
+    final res = _updateResult;
+    if (res == null || _downloadingUpdate) return;
+    setState(() {
+      _downloadingUpdate = true;
+      _downloadProgress = null;
+    });
+    final err = await AppUpdateService.installUpdate(
+      res,
+      onProgress: (p) {
+        if (mounted) setState(() => _downloadProgress = p);
+      },
+    );
+    if (!mounted) return;
+    setState(() => _downloadingUpdate = false);
+    if (err != null) {
+      setState(() => _error = err);
     }
   }
 
@@ -547,7 +584,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       horizontal: 24,
                       vertical: 28,
                     ),
-                    child: LayoutBuilder(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_updateResult != null &&
+                            _updateResult!.hasUpdate &&
+                            !_updateDismissed)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 18),
+                            child: _buildUpdateBanner(cs),
+                          ),
+                        LayoutBuilder(
                       builder: (context, constraints) {
                         final isWide = constraints.maxWidth >= 760;
 
@@ -668,12 +715,81 @@ class _HomeScreenState extends State<HomeScreen> {
                         );
                       },
                     ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildUpdateBanner(ColorScheme cs) {
+    final upd = _updateResult!;
+    return SwSurfaceCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      borderColor: cs.primary.withAlpha(110),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.system_update_rounded, color: cs.primary, size: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'SyncWatch v${upd.latestVersion ?? ''} is available',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: SwColors.textPrimary,
+                      ),
+                    ),
+                    if (upd.releaseNotes != null &&
+                        upd.releaseNotes!.isNotEmpty)
+                      Text(
+                        upd.releaseNotes!.split('\n').first,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: SwColors.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (!_downloadingUpdate)
+                TextButton(
+                  onPressed: () => setState(() => _updateDismissed = true),
+                  child: const Text('Later'),
+                ),
+              const SizedBox(width: 6),
+              FilledButton(
+                onPressed: _downloadingUpdate ? null : _installUpdate,
+                child: Text(
+                  _downloadingUpdate ? 'Downloading...' : 'Update Now',
+                ),
+              ),
+            ],
+          ),
+          if (_downloadingUpdate) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: _downloadProgress,
+                minHeight: 5,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
